@@ -451,7 +451,7 @@ namespace NolaSetup
             if (n.Length == 0 && opt.Yes) n = "steam";
             while (n != "steam" && n != "ip")
             {
-                Say("How do the PCs connect? NOLA takes up to five players: the host plus four friends.");
+                Say("How do the PCs connect? NOLA Sandstorm is made for 2 players: the host plus one friend.");
                 Say("1) Steam friends (default): the host invites friends in game; no IP, VPN or firewall rule");
                 Say("2) IP address: LAN or VPN; you type the other PC's IP");
                 string c = Ask("Choose 1 or 2 (Enter = 1): ").ToLowerInvariant();
@@ -505,7 +505,7 @@ namespace NolaSetup
             }
             if (File.Exists(Path.Combine(BackupDir(game), "state.txt")))
             {
-                Say("An earlier NOLA install was found: restoring the original files first.");
+                Say("An earlier NOLA or NOLA Sandstorm install was found: restoring the original files first.");
                 Uninstall(game, BackupDir(game));
             }
 
@@ -632,7 +632,7 @@ namespace NolaSetup
         {
             Parse(args);
             LoadPayload();
-            Say("=== NOLA setup " + version + " ===");
+            Say("=== NOLA Sandstorm setup " + version + " ===");
             if (opt.Verb == "find")
             {
                 string g = FindGame();
@@ -652,7 +652,7 @@ namespace NolaSetup
                 CheckRunning(game);
                 int rc1 = File.Exists(Path.Combine(OldBackupDir(game), "state.txt")) ? Uninstall(game, OldBackupDir(game)) : 1;
                 int rc2 = File.Exists(Path.Combine(BackupDir(game), "state.txt")) ? Uninstall(game, BackupDir(game)) : 1;
-                if (rc1 != 0 && rc2 != 0) { Say("No NOLA install journal found in " + Win64(game) + ": nothing to uninstall."); return 1; }
+                if (rc1 != 0 && rc2 != 0) { Say("No NOLA Sandstorm install journal found in " + Win64(game) + ": nothing to uninstall."); return 1; }
                 return 0;
             }
             return Install();

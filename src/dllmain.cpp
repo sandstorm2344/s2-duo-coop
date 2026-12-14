@@ -83,8 +83,8 @@ class NolaNative : public RC::CppUserModBase
     {
         ModName = STR("NolaNative");
         ModVersion = STR("0.1");
-        ModDescription = STR("NOLA co-op mod (No One Left Alone)");
-        ModAuthors = STR("NOLA");
+        ModDescription = STR("NOLA Sandstorm: 2-player co-op mod, a fork of NOLA (No One Left Alone)");
+        ModAuthors = STR("NOLA Sandstorm (fork of NOLA by Jaumn and contributors)");
         Output::send<LogLevel::Verbose>(STR("[NolaNative] loaded\n"));
     }
     ~NolaNative() override
@@ -125,8 +125,8 @@ class NolaOff : public RC::CppUserModBase
     {
         ModName = STR("NolaNative");
         ModVersion = STR("0.1");
-        ModDescription = STR("NOLA is off: unsupported game build");
-        ModAuthors = STR("NOLA");
+        ModDescription = STR("NOLA Sandstorm is off: unsupported game build");
+        ModAuthors = STR("NOLA Sandstorm (fork of NOLA by Jaumn and contributors)");
     }
 };
 
@@ -150,7 +150,7 @@ static auto buildchk_pass() -> bool
     std::wstring msg = bchk::message(r, e);
     try
     {
-        std::thread([msg] { MessageBoxW(nullptr, msg.c_str(), L"NOLA", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND); }).detach();
+        std::thread([msg] { MessageBoxW(nullptr, msg.c_str(), L"NOLA Sandstorm", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND); }).detach();
     }
     catch (...)
     {

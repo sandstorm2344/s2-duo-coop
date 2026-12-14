@@ -1,6 +1,6 @@
-# Installing NOLA by hand (without install.bat)
+# Installing NOLA Sandstorm by hand (without install.bat)
 
-Version: {{VERSION}}. This does exactly what `install.bat` from `NOLA-Auto.zip` does, with Explorer and Notepad. You only copy folders. All PCs must use the same version of this package. NOLA takes up to five players: the host plus four friends. Every PC gets exactly the same files: who hosts and who joins is picked in the game's main menu (Host co-op / Join co-op), not at install time.
+Version: {{VERSION}}. This does exactly what `install.bat` from `NOLA-Sandstorm-Auto.zip` does, with Explorer and Notepad. You only copy folders. All PCs must use the same version of this package. NOLA Sandstorm takes up to five players: the host plus four friends. Every PC gets exactly the same files: who hosts and who joins is picked in the game's main menu (Host co-op / Join co-op), not at install time.
 
 Everything below is for ONE PC. Do it the same way on every PC.
 
@@ -36,7 +36,7 @@ From `{{BRIDGE}}` into `NOLA-backup\bridge`:
 - `role.txt` (only older installs have it)
 - `flags.txt`
 
-Keep this backup until you are sure you want to keep NOLA: step 9 (uninstall) needs it. Nothing else is overwritten or removed. Your saves are never touched.
+Keep this backup until you are sure you want to keep NOLA Sandstorm: step 9 (uninstall) needs it. Nothing else is overwritten or removed. Your saves are never touched.
 
 ## 3. Remove the older files of the mod
 - Delete the folders `WIN64\ue4ss\Mods\S2CoopAlife`, `WIN64\ue4ss\Mods\S2CoopNative` and `WIN64\ue4ss\Mods\NolaAlife` if they exist (older versions of the mod).
@@ -114,7 +114,7 @@ The `delete` lines only remove an older rule of the same name; "No rules match" 
 
 ## 9. Uninstall by hand
 With the game closed, and your backup folder from step 2 in hand:
-1. Delete these files and folders that NOLA installed:
+1. Delete these files and folders that NOLA Sandstorm installed:
 {{DELETE_LIST}}
 2. Copy back everything that is inside `NOLA-backup`: `Win64` into `WIN64`, `mods` into `GAME\Stalker2\Content\Paks\~mods`, `bridge` into `{{BRIDGE}}`. Replace when asked.
 3. If a file from the list in step 1 has no copy in `NOLA-backup`, it did not exist before you installed: leave it deleted. This also applies to `UE4SS-settings.ini` and `mods.txt` (if they were not in the backup, delete them).

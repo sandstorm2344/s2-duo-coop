@@ -261,7 +261,7 @@ int main()
         std::lock_guard<std::recursive_mutex> g(w.mu);
         auto& L = w.lobbies[lobby];
         check("Host co-op (x0_session 1) -> lobby for maxclients+1 = 2, public with nola_dev tag (steamdev=1), hosting note 1/2",
-              hs && hup && L.max == 2 && L.type == 2 && L.data["nola_dev"] == "glue" && L.data["nola"] == "2" && hn.n == 1 && hn.max == 2 && hn.lobby == lobby, s2r::steam_status());
+              hs && hup && L.max == 2 && L.type == 2 && L.data["nola_dev"] == "glue" && L.data["nola"] == "sandstorm1" && hn.n == 1 && hn.max == 2 && hn.lobby == lobby, s2r::steam_status());
     }
     check("steaminvite=1 -> invite dialog opened once on hosting", wait_for([&] { return w.invites.size() == 1; }, 2));
     check("relay host on netpeer while no Steam member (LAN co-op unchanged)", s2r::x0_active() && peer_is("127.0.0.9"), s2r::x0_status());
@@ -316,7 +316,7 @@ int main()
         std::string keepListen = stub::flags["netlisten"];
         stub::flags.erase("netlisten");  // stock ports: host 7779, client 7778 (a fixed netlisten hides the bug)
         uint64_t rl = w.be.create_lobby(&w, S_ID, 2, 4);
-        w.be.set_data(&w, S_ID, rl, "nola", "2");
+        w.be.set_data(&w, S_ID, rl, "nola", "sandstorm1");
         w.be.set_data(&w, S_ID, rl, "host", std::to_string(S_ID).c_str());
         w.be.set_data(&w, S_ID, rl, "name", "HostPal");
         w.be.set_data(&w, S_ID, rl, "nola_dev", "glue");
@@ -346,7 +346,7 @@ int main()
     stub::role = "client";
     stub::boot = "client";
     uint64_t hl = w.be.create_lobby(&w, S_ID, 2, 4);
-    w.be.set_data(&w, S_ID, hl, "nola", "2");
+    w.be.set_data(&w, S_ID, hl, "nola", "sandstorm1");
     w.be.set_data(&w, S_ID, hl, "host", std::to_string(S_ID).c_str());
     w.be.set_data(&w, S_ID, hl, "name", "HostPal");
     w.be.set_data(&w, S_ID, hl, "nola_dev", "glue");

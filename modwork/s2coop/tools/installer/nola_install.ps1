@@ -1,4 +1,4 @@
-# NOLA - No One Left Alone: installer and uninstaller.
+# NOLA Sandstorm (fork of NOLA - No One Left Alone): installer and uninstaller.
 #
 # This is a plain text script on purpose, so anyone can read what it does
 # before running it. It downloads nothing and runs nothing hidden. Every file
@@ -58,7 +58,7 @@ $ClientPort = 7778
 $DefaultBridge = 'C:\nola_bridge'
 
 # The package layout: this script, and next to it the "files" folder that holds
-# exactly what NOLA-Manual.zip holds (game\..., C\nola_bridge\flags.txt,
+# exactly what NOLA-Sandstorm-Manual.zip holds (game\..., C\nola_bridge\flags.txt,
 # if-missing\... and CHECKSUMS.txt).
 $ScriptPath = $MyInvocation.MyCommand.Path
 $FilesDir = Join-Path $PSScriptRoot 'files'
@@ -341,7 +341,7 @@ function PickNet {
     if ($n.Length -gt 0 -and $n -ne 'steam' -and $n -ne 'ip') { Fail '-Net must be steam or ip' }
     if ($n.Length -eq 0 -and $Yes) { $n = 'steam' }
     while ($n -ne 'steam' -and $n -ne 'ip') {
-        Say 'How do the PCs connect? NOLA takes up to five players: the host plus four friends.'
+        Say 'How do the PCs connect? NOLA Sandstorm is made for 2 players: the host plus one friend.'
         Say '1) Steam friends (default): the host invites friends in game; no IP, VPN or firewall rule'
         Say '2) IP address: LAN or VPN; you type the IP addresses of the PCs that may host'
         $c = (Ask 'Choose 1 or 2 (Enter = 1): ').ToLowerInvariant()
@@ -563,7 +563,7 @@ function Install {
 
     # An earlier install is undone first, so its backup keeps the true originals.
     if ([System.IO.File]::Exists((Join-Path (BackupDir $g) 'state.txt'))) {
-        Say 'An earlier NOLA install was found: restoring the original files first.'
+        Say 'An earlier NOLA or NOLA Sandstorm install was found: restoring the original files first.'
         [void](Uninstall-From (BackupDir $g))
     }
     if ([System.IO.File]::Exists((Join-Path (OldBackupDir $g) 'state.txt'))) {
@@ -674,7 +674,7 @@ function Uninstall {
     $old = Join-Path (OldBackupDir $g) 'state.txt'
     $new = Join-Path (BackupDir $g) 'state.txt'
     if (-not [System.IO.File]::Exists($old) -and -not [System.IO.File]::Exists($new)) {
-        Say ('No NOLA install journal found in ' + (Win64 $g) + ': nothing to uninstall.')
+        Say ('No NOLA Sandstorm install journal found in ' + (Win64 $g) + ': nothing to uninstall.')
         return 1
     }
 
@@ -699,7 +699,7 @@ function Uninstall {
     # Replay the newest install first. Its backup may contain the older mod files.
     if ([System.IO.File]::Exists($new)) { $rc2 = Uninstall-From (BackupDir $g) }
     if ([System.IO.File]::Exists($old)) { $rc1 = Uninstall-From (OldBackupDir $g) }
-    if ($rc1 -ne 0 -and $rc2 -ne 0) { Say ('No NOLA install journal found in ' + (Win64 $g) + ': nothing to uninstall.'); return 1 }
+    if ($rc1 -ne 0 -and $rc2 -ne 0) { Say ('No NOLA Sandstorm install journal found in ' + (Win64 $g) + ': nothing to uninstall.'); return 1 }
 
     $ueMods = Join-Path (Win64 $g) 'ue4ss\Mods'
     $remaining = @()
@@ -716,7 +716,7 @@ function Uninstall {
         }
     }
     if ($remaining.Count -gt 0) {
-        Say 'NOLA files remain after restoring the backups. An earlier manual installation may still be present:'
+        Say 'NOLA Sandstorm files remain after restoring the backups. An earlier manual installation may still be present:'
         foreach ($file in $remaining) { Say ('  ' + $file) }
         Say 'See the manual uninstall instructions to remove those files.'
         return 1
@@ -732,7 +732,7 @@ function Run {
     $script:Game = $script:Game.Trim('"').TrimEnd('\')
     $script:Steam = $Steam.TrimEnd('\')
     Load-Payload
-    Say ('=== NOLA setup ' + $NolaVersion + ' ===')
+    Say ('=== NOLA Sandstorm setup ' + $NolaVersion + ' ===')
     $verb = $Action.ToLowerInvariant()
     if ($verb -eq 'find') {
         $g = FindGame

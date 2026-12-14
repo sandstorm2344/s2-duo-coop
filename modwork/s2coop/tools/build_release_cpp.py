@@ -15,14 +15,14 @@ GAMECFG = "D:/modding/tools/ue4ss/cfg/x/Stalker2/steam"
 REPAK = "D:/modding/tools/repak/repak.exe"
 INSTALLER_SRC = TOOLS + "/installer/nola_install.ps1"
 INSTALLER_BATS = ("install.bat", "uninstall.bat")
-AUTO_ROOT = "NOLA-Auto"
+AUTO_ROOT = "NOLA-Sandstorm-Auto"
 SHIPPED_SCRIPT_NAME = "nola_install.ps1"
 EXE_EXT = (".exe", ".com", ".scr", ".msi")
 SCRIPT_FORBIDDEN_RE = re.compile(r"-enc(odedcommand)?\b|frombase64|invoke-webrequest|invoke-restmethod|downloadstring|downloadfile|net\.webclient|bitstransfer|\bcurl\b|\bwget\b|\biex\b|invoke-expression|windowstyle\s+hidden|-w\s+hidden", re.I)
 MANUAL_TEMPLATE = TOOLS + "/installer/MANUAL_INSTALL.md.in"
 DOC_TEMPLATES = ("README.md", "INSTALL.md")
 DOC_FORBIDDEN_RE = re.compile(r"discord|fps|relay|python|lua", re.I)
-ZIP_ROOT = "NOLA-Manual"
+ZIP_ROOT = "NOLA-Sandstorm-Manual"
 WIN64_REL = "Stalker2/Binaries/Win64"
 MODS_REL = "Stalker2/Content/Paks/~mods"
 KEEP_IF_PRESENT = ("ue4ss/UE4SS-settings.ini", "ue4ss/Mods/mods.txt")
@@ -754,7 +754,7 @@ def build_manual(out, version):
     doc = text.replace("\r\n", "\n").encode("ascii")
     extra_docs = [(n, render_doc(n, consts, version)) for n in DOC_TEMPLATES]
     sums = "".join("%s  %s\n" % (md5b(d), n) for n, d in sorted(data.items())).encode("ascii")
-    zpath = out + "/NOLA-Manual.zip"
+    zpath = out + "/NOLA-Sandstorm-Manual.zip"
     if os.path.exists(zpath):
         os.remove(zpath)
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -813,7 +813,7 @@ def build_auto(out, version, data, sums, extra_docs):
     for n, d in scripts:
         if n.endswith(".bat") and ('-ExecutionPolicy Bypass -File "%%~dp0%s"' % ps1_name) not in d.decode("ascii"):
             die(n + " does not start " + ps1_name + " from its own folder")
-    zpath = out + "/NOLA-Auto.zip"
+    zpath = out + "/NOLA-Sandstorm-Auto.zip"
     if os.path.exists(zpath):
         os.remove(zpath)
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -853,7 +853,7 @@ def no_exe_anywhere(out, zips):
 def write_manifest(out, rows, extra=()):
     allrows = [(x, os.path.getsize(out + "/" + x), md5(out + "/" + x)) for x in extra] + [("payload/" + r, s, h) for r, s, h in rows]
     with open(out + "/MANIFEST.md", "w", newline="\n") as fh:
-        fh.write("# Manifest\n\n`NOLA-Auto.zip` holds `install.bat`, `uninstall.bat` and the plain text script `nola_install.ps1`, with the `payload/` files laid out like the game folder in its `files` folder. `NOLA-Manual.zip` holds the same files with the same layout, for installing by hand. Both PCs must use the same version.\n\n| File | Bytes | md5 |\n|---|---|---|\n")
+        fh.write("# Manifest\n\n`NOLA-Sandstorm-Auto.zip` holds `install.bat`, `uninstall.bat` and the plain text script `nola_install.ps1`, with the `payload/` files laid out like the game folder in its `files` folder. `NOLA-Sandstorm-Manual.zip` holds the same files with the same layout, for installing by hand. Both PCs must use the same version.\n\n| File | Bytes | md5 |\n|---|---|---|\n")
         for r, s, h in allrows:
             fh.write("| `%s` | %d | %s |\n" % (r, s, h))
         if PAKSRC_INFO:
@@ -867,8 +867,8 @@ def finish(out, version, rows):
     zpath, zn, znames, data, sums, extra_docs = build_manual(out, version)
     apath, an, anames = build_auto(out, version, data, sums, extra_docs)
     no_exe_anywhere(out, (zpath, apath))
-    print("ok     no %s file and no PE file other than the shipped .dll files in %s, NOLA-Manual.zip or NOLA-Auto.zip" % ("/".join(EXE_EXT), out))
-    write_manifest(out, rows, ("NOLA-Auto.zip", "NOLA-Manual.zip", "README.md", "INSTALL.md", "MANUAL_INSTALL.md"))
+    print("ok     no %s file and no PE file other than the shipped .dll files in %s, NOLA-Sandstorm-Manual.zip or NOLA-Sandstorm-Auto.zip" % ("/".join(EXE_EXT), out))
+    write_manifest(out, rows, ("NOLA-Sandstorm-Auto.zip", "NOLA-Sandstorm-Manual.zip", "README.md", "INSTALL.md", "MANUAL_INSTALL.md"))
     print("manual zip %s: %d entries, %d bytes, md5 %s" % (zpath, zn, os.path.getsize(zpath), md5(zpath)))
     print("auto zip %s: %d entries, %d bytes, md5 %s" % (apath, an, os.path.getsize(apath), md5(apath)))
     for n in anames:

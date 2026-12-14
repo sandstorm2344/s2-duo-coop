@@ -1,4 +1,8 @@
-# NOLA: Credits, licence and disclaimer
+# NOLA Sandstorm: Credits, licence and disclaimer
+
+NOLA Sandstorm is a fork of NOLA (No One Left Alone). Almost all of its code, tests and design come from NOLA, so the credits below are NOLA's credits, kept as they were. NOLA Sandstorm's own changes are listed in the [Changelog](CHANGELOG.md).
+
+## NOLA credits
 
 [← Back to the overview](README.md)
 

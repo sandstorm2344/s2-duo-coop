@@ -144,7 +144,7 @@ static void test_texts()
     check(E(T::menu_host) == "Host co-op" && E(T::menu_join) == "Join co-op", "texts: English entry labels");
     check(P(T::menu_host) == "Hospedar co-op" && P(T::menu_join) == "Entrar no co-op", "texts: pt-BR entry labels");
     check(E(T::menu_host).find("NOLA") == std::string::npos && P(T::menu_join_on).find("NOLA") == std::string::npos && E(T::popup_title_join).find("NOLA") == std::string::npos, "texts: no NOLA in entry labels or popup titles");
-    check(E(T::menu_title) == "NOLA \xe2\x80\x94 No One Left Alone" && P(T::menu_title) == E(T::menu_title), "texts: menu title is the mod name in both languages");
+    check(E(T::menu_title) == "NOLA Sandstorm" && P(T::menu_title) == E(T::menu_title), "texts: menu title is the mod name in both languages");
     check(nola::fmt(E(T::popup_full), "PC1", 2, 2) == "PC1's channel is full (2/2 stalkers). No room for one more.", "fmt: host full text");
     check(nola::fmt("{name}{name}", "ab", 0, 0) == "abab", "fmt: repeated key");
     check(nola::fmt(E(T::say_full), "h", 1, 2) == "The channel is full! (1/2 stalkers)", "say: zone full");

@@ -91,15 +91,15 @@ static void multi_test(World& w, FakeDll& A, FakeDll& B, st::Link& LA, st::Link&
         std::lock_guard<std::recursive_mutex> g(w.mu);
         auto& L = w.lobbies[L2];
         check("multi: host reopens as a public dev lobby for 4 players (maxclients 3 + host), data nola/host/max/name/nola_dev",
-              up && !w.member_of(old, A_ID) && L.type == 2 && L.max == 4 && L.data["nola"] == "2" && L.data["host"] == std::to_string(A_ID) && L.data["max"] == "4" &&
+              up && !w.member_of(old, A_ID) && L.type == 2 && L.max == 4 && L.data["nola"] == "sandstorm1" && L.data["host"] == std::to_string(A_ID) && L.data["max"] == "4" &&
                   L.data["name"] == "HostGuy" && L.data["nola_dev"] == "nola-test",
               LA.status());
     }
     uint64_t dt = w.be.create_lobby(&w, S_ID, 2, 4);
-    w.be.set_data(&w, S_ID, dt, "nola", "2");
+    w.be.set_data(&w, S_ID, dt, "nola", "sandstorm1");
     w.be.set_data(&w, S_ID, dt, "nola_dev", "other-tag");
     uint64_t df = w.be.create_lobby(&w, S_ID, 2, 1);
-    w.be.set_data(&w, S_ID, df, "nola", "2");
+    w.be.set_data(&w, S_ID, df, "nola", "sandstorm1");
     w.be.set_data(&w, S_ID, df, "nola_dev", "nola-test");
     w.be.set_data(&w, S_ID, df, "name", "FullGuy");
     {
@@ -183,7 +183,7 @@ static void multi_test(World& w, FakeDll& A, FakeDll& B, st::Link& LA, st::Link&
     LB.find(fs);
     bool bj = wait_for([&] { return LB.state() == st::State::joined && LB.lobby() == L2 && LB.peer() == A_ID; }, 5);
     st::Event je;
-    check("multi: B joins by lobby search on 480 (nola=2 + nola_dev tag), no friend invite", bj && eb.find(st::Event::Kind::joined, &je) && je.why == "find", LB.status());
+    check("multi: B joins by lobby search on 480 (nola=sandstorm1 + nola_dev tag), no friend invite", bj && eb.find(st::Event::Kind::joined, &je) && je.why == "find", LB.status());
     check("multi: search skips the full lobby, never lists another tag", lb.has("find: lobby " + std::to_string(df) + " of FullGuy is full (1/1): skipped") &&
                                                                             !lb.has(std::to_string(dt)));
 

@@ -1,6 +1,15 @@
-# NOLA: Changelog
+# NOLA Sandstorm: Changelog
 
 [← Back to the overview](README.md)
+
+## NOLA Sandstorm (unreleased)
+
+First changes on top of NOLA v1.6.1 (STALKER 2 patch 2.1, Steam build 26123434).
+
+- **New name:** NOLA Sandstorm, a fork of NOLA focused on two-player co-op. The main menu title, in-game messages, installer and docs use the new name.
+- **Own Steam lobbies:** NOLA Sandstorm lobbies are tagged `nola=sandstorm1` (NOLA uses `2`), so NOLA and NOLA Sandstorm players never join each other.
+- **Cloud build:** a GitHub Actions workflow builds the DLL on Windows. The RE-UE4SS path in `cppbuild` is now the `RE_UE4SS_DIR` CMake setting.
+- **Docs:** INSTALL.md named the wrong game build (25382007); the mod checks for 26123434.
 
 ## v1.6.1 (2026-12-09)
 

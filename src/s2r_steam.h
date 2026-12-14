@@ -63,7 +63,7 @@ namespace s2r::steam
     constexpr int LOBBY_CMP_EQUAL = 0;
     constexpr int LOBBY_DIST_WORLDWIDE = 3;
     constexpr const char* LOBBY_KEY = "nola";
-    constexpr const char* LOBBY_VAL = "2";
+    constexpr const char* LOBBY_VAL = "sandstorm1"; // NOLA uses "2": the two mods never pair
     constexpr const char* KEY_HOST = "host";
     constexpr const char* KEY_MAX = "max";
     constexpr const char* KEY_NAME = "name";

@@ -1,12 +1,12 @@
-# Installing and using NOLA
+# Installing and using NOLA Sandstorm
 
 Version: {{VERSION}}
 
-Every player does the same steps on their own PC. All PCs must have the same version of this package. NOLA takes up to five players: the host plus four friends.
+Every player does the same steps on their own PC. All PCs must have the same version of this package. NOLA Sandstorm is made for two players: the host plus one friend.
 
 ## 1. Install with install.bat
 1. Close the game.
-2. Unzip `NOLA-Auto.zip` and double-click `install.bat` in the unzipped folder. Keep the `files` folder next to it: that is what gets installed.
+2. Unzip `NOLA-Sandstorm-Auto.zip` and double-click `install.bat` in the unzipped folder. Keep the `files` folder next to it: that is what gets installed.
 3. The installer looks for the game in your Steam libraries. If it cannot find it, paste the full path of the `{{GAME_FOLDER}}` folder.
 4. Choose the connection:
    - Steam friends (default, Enter): nothing else to type. No VPN, no port forwarding, no firewall rule.
@@ -17,9 +17,9 @@ The installer replaces nothing without a backup. Your saves are never touched. `
 
 Windows and antivirus warnings:
 - Windows may ask once to allow PowerShell to make changes (administrator rights), and only when needed: when the game folder is protected, or for IP play, which adds a firewall rule. Steam games usually sit under Program Files, so expect the question there.
-- Some antivirus tools flag `dwmapi.dll` or the `ue4ss` folder. This is a common false positive for the UE4SS mod loader. Add an exception for the game folder, or install by hand with `NOLA-Manual.zip`.
+- Some antivirus tools flag `dwmapi.dll` or the `ue4ss` folder. This is a common false positive for the UE4SS mod loader. Add an exception for the game folder, or install by hand with `NOLA-Sandstorm-Manual.zip`.
 
-To install by hand instead, unzip `NOLA-Manual.zip` and follow `MANUAL_INSTALL.md` inside it.
+To install by hand instead, unzip `NOLA-Sandstorm-Manual.zip` and follow `MANUAL_INSTALL.md` inside it.
 
 ## 2. Host a game
 1. Start the game. The main menu shows Host co-op and Join co-op.
@@ -51,6 +51,6 @@ The settings file is `{{BRIDGE}}\flags.txt`. It is a plain text file with one `k
 Every other line in `flags.txt` is a tuning value that the mod needs in this exact form; leave those alone. Running `install.bat` again rewrites `net` and `netpeer` from your answers.
 
 ## 5. Uninstall
-Close the game and double-click `uninstall.bat` (in the same unzipped folder as `install.bat`). It restores every file it replaced from its backup, removes the NOLA files and the firewall rule. Your saves are not touched.
+Close the game and double-click `uninstall.bat` (in the same unzipped folder as `install.bat`). It restores every file it replaced from its backup, removes the NOLA Sandstorm files and the firewall rule. Your saves are not touched.
 
 If you installed by hand, follow section 9 of `MANUAL_INSTALL.md`.
