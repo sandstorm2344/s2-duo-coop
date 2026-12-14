@@ -845,6 +845,7 @@ void World::dobj_reset()
     B.quiet.clear();
     B.pend.clear();
     B.mine.clear();
+    B.retry.clear();
     B.last_z.clear();
 }
 
@@ -1100,8 +1101,60 @@ void World::dobj_receive(double now)
             std::string n;
             if (dg_find(k, o, n))
                 env_.log(fmt("NOLA dobjgen: %s -> fx=%d %s", ent.c_str(), (int)env_.flag("dobjfx", 0), dg_apply(o, n, k, ph, now).c_str()));
-            else env_.log("NOLA dobjgen: " + ent + " nao encontrado neste PC");
+            else
+            {
+                B.retry[ent] = 0;
+                env_.log("NOLA dobjgen: " + ent + " nao encontrado neste PC");
+            }
         }
+    }
+}
+
+void World::dobj_retry(double now, const Vec3& lpos)
+{
+    Dobj& B = dobj_;
+    if (B.retry.empty() || (int)env_.flag("dobjretry", 1) != 1 || (int)env_.flag("dobjgen", 0) == 2 || now < B.retry_at) return;
+    B.retry_at = now + env_.flag("dobjretrysec", 2);
+    double r = env_.flag("dobjretrym", 15000);
+    int budget = 6, maxTries = (int)env_.flag("dobjretrymax", 30);
+    for (auto it = B.retry.begin(); it != B.retry.end() && budget > 0;)
+    {
+        const std::string& ent = it->first;
+        std::string k = ent, pre;
+        std::optional<int> ph;
+        size_t at = ent.find('@');
+        if (at != std::string::npos)
+        {
+            std::string ks = ent.substr(0, at), ps = ent.substr(at + 1);
+            long pv;
+            if (all_of_set(ks, "-0123456789,") && parse_long(ps, pv) && all_of_set(ps, "0123456789")) { k = ks; ph = (int)pv; }
+        }
+        long kx = 0, ky = 0, kz = 0;
+        if (!key_parts(k, pre, kx, ky, kz) || !pre.empty())
+        {
+            it = B.retry.erase(it);
+            continue;
+        }
+        double dx = kx * 10.0 - lpos.x, dy = ky * 10.0 - lpos.y;
+        if (dx * dx + dy * dy > r * r)
+        {
+            ++it;
+            continue;
+        }
+        --budget;
+        Ref o;
+        std::string n;
+        if (dg_find(k, o, n))
+        {
+            env_.log(fmt("NOLA dobjgen: %s carregou perto do jogador -> fx=%d %s", ent.c_str(), (int)env_.flag("dobjfx", 0), dg_apply(o, n, k, ph, now).c_str()));
+            it = B.retry.erase(it);
+        }
+        else if (++it->second >= maxTries)
+        {
+            env_.log(fmt("NOLA dobjgen: %s ainda nao encontrado perto do jogador depois de %d tentativas: desisto", ent.c_str(), it->second));
+            it = B.retry.erase(it);
+        }
+        else ++it;
     }
 }
 
@@ -1353,6 +1406,7 @@ void World::dobj_tick()
         env_.log("NOLA dobjgen: nivel " + lvl.substr(0, 60) + " -> estado reiniciado");
     }
     dobj_receive(now);
+    dobj_retry(now, lpos);
     double full_period = env_.flag("dobjsec", 1);
     bool full_due = now - B.list_at >= full_period;
     if (!fast)

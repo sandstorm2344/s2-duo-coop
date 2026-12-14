@@ -245,6 +245,10 @@ class World
         std::unordered_map<std::string, double> quiet;
         std::map<std::string, DPend> pend;
         std::vector<std::string> mine;
+        // NOLA issue #122: breaks received while the object was not loaded on this PC (the other player was far away);
+        // tried again when the player is near (entry -> tries in range).
+        std::map<std::string, int> retry;
+        double retry_at = 0;
         std::string last_z;
         double list_at = 0;
         double poll_at = 0;
@@ -356,6 +360,7 @@ class World
     std::string dobj_hide(Ref o);
     bool dobj_hidden(Ref o);
     void dobj_receive(double now);
+    void dobj_retry(double now, const Vec3& lpos);
     void dobj_evaluate(std::map<std::string, DSeen>& cur, double now, const Vec3& lpos, double r2);
     void dobj_scan(double now, const Vec3& lpos, double r2);
     void dobj_poll(double now, const Vec3& lpos, double r2);

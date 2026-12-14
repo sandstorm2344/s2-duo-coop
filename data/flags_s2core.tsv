@@ -137,6 +137,10 @@ sdobjgen	i	0
 sdobjhold	i	6
 sdobjmiss	i	3
 sdobjr	i	2500
+sdobjretry	i	1
+sdobjretrym	i	15000
+sdobjretrymax	i	30
+sdobjretrysec	i	2
 sdobjsec	i	1
 sdobjstat	i	1
 sdoorhold	i	6

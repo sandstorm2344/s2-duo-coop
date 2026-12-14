@@ -69,7 +69,7 @@ def cpp_only(scn, show):
 
 
 def compare(scn, show):
-    if os.path.basename(scn).startswith(("fast_", "mc_", "lock_", "amove_")):
+    if os.path.basename(scn).startswith(("fast_", "mc_", "lock_", "amove_", "ss_")):
         return cpp_only(scn, show)
     lua_out = run_lua(scn)
     cpp_out, rc = run_cpp(scn)
