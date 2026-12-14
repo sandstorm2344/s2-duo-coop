@@ -9,6 +9,7 @@ First changes on top of NOLA v1.6.1 (STALKER 2 patch 2.1, Steam build 26123434).
 - **New name:** NOLA Sandstorm, a fork of NOLA focused on two-player co-op. The main menu title, in-game messages, installer and docs use the new name.
 - **Own Steam lobbies:** NOLA Sandstorm lobbies are tagged `nola=sandstorm1` (NOLA uses `2`), so NOLA and NOLA Sandstorm players never join each other.
 - **Cloud build:** a GitHub Actions workflow builds the DLL on Windows. The RE-UE4SS path in `cppbuild` is now the `RE_UE4SS_DIR` CMake setting.
+- **Old gear after a quickload (NOLA issues [#123](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/123) and [#96](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/96)):** a joiner who pressed the quickload key (F8) or used the load menu in the host's game got the gear of that old save. The mod now keeps a rolling snapshot of the joiner's items, money and worn gear (taken a few items per frame, every 10 s), notices loads the player started (as opposed to loads that follow the host), and gives the character back after them. Setting `n7guard=0` turns it off.
 - **Docs:** INSTALL.md named the wrong game build (25382007); the mod checks for 26123434.
 
 ## v1.6.1 (2026-12-09)

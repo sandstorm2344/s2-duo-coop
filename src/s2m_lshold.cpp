@@ -1,5 +1,6 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+#include <atomic>
 #include <windows.h>
 
 #include <cstdint>
@@ -75,6 +76,8 @@ namespace
     bool g_tried = false;
     bool g_pass = false;
     bool g_joined = false;
+    std::atomic<bool> g_modLoad{false};
+    std::atomic<int> g_selfN{0};
     int g_lbSeen = 0;
     std::string g_sess;
     int g_n = 0;
@@ -362,6 +365,15 @@ namespace
         g.code = (uint8_t)(code & 0xff);
         g.rawNum = raw->data && raw->num > 0 ? (uint64_t)raw->num : 0;
         if (g.rawNum >= 4) rd_seh(raw->data, &g.rawHead, 4);
+        if (g.loadDelegate && g.loadBegan)
+        {
+            if (lsh::self_load(g, g_modLoad.load()))
+            {
+                int n = ++g_selfN;
+                x0::logf("NOLA lshold: this player started a save load (quickload or load menu, #%d) while in the host's session: the co-op character is kept (n7guard)", n);
+            }
+            g_modLoad = false;
+        }
         if (lsh::strip_wanted(g, F_ldstrip.i()))
         {
             strip_load(raw);
@@ -430,9 +442,15 @@ namespace
             if (g_det) tick();
         });
         x0::status(x0::Mod::save, [] {
-            return std::string("lshold: ") + (g_det ? "hooked" : "off") + " joined=" + (g_joined ? "1" : "0") + " loads=" + std::to_string(g_n) + " last=" + g_last + " ldstrip=" + std::to_string(g_stripN) + "/" + std::to_string(g_stripBodies) + " " + g_stripLast;
+            return std::string("lshold: ") + (g_det ? "hooked" : "off") + " joined=" + (g_joined ? "1" : "0") + " loads=" + std::to_string(g_n) + " self=" + std::to_string(g_selfN.load()) + " last=" + g_last + " ldstrip=" + std::to_string(g_stripN) + "/" + std::to_string(g_stripBodies) + " " + g_stripLast;
         });
     }
 
     ::x0::ModReg g_reg(::x0::Mod::save, "lshold", &init);
 }
+
+// The mod is about to load a save itself (it follows the host): the next load is not the player's own.
+extern "C" void s2m_lsh_mod_load() { g_modLoad = true; }
+
+// Save loads the player started while in the host's session (s2m_save's n7guard restores the character after them).
+extern "C" int s2m_lsh_self_loads() { return g_selfN.load(); }

@@ -88,6 +88,7 @@ For this to work, `hostcfg` must stay on (see "Don't change" below).
 | `coopsaves` | `1` | ⚠️ Co-op games are saved in their own place, so your normal solo saves are not touched. | Co-op would use your normal save slots, so a co-op game can end up mixed with your solo saves. Please don't. |
 | `csaveseed` | `1` | The first time co-op opens an empty co-op save folder, NOLA Sandstorm copies your normal saves into it once, so campaigns from before v1.3.1 show in co-op. Your normal saves are not changed. | Old co-op campaigns saved before v1.3.1 stay only in the normal save folder and don't show in co-op. |
 | `csave`, `csmenu`, `csexit`, `cswc` | `1` | ⚠️ **Don't change.** Part of the co-op save system, and the fix for the false "corrupt save" popup. | Saving in co-op can go wrong, and the false "file is corrupted" popup can come back. |
+| `n7guard` | `1` | Joiners: if you load one of your own saves while you are in the host's game (for example with the quickload key **F8**), you keep the character you had a moment before: items, money and worn gear. Loads that follow the host are not affected. | An old save of yours can replace your current gear and weapons. |
 | `n7` 🔗 | `1` | ⚠️ **Don't change.** This is how a joiner keeps their own character (gear, health, quick slots) in the host's world. | Joiners may not keep their own character. |
 | `sxjoin`, `wsplice`, `wspair`, `wstrip`, `wspos`, `wpkg` | `1` | ⚠️ **Don't change.** These put the joiner's character into the host's world when they join. | Joining can fail or leave you with the wrong character. |
 

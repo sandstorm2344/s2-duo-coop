@@ -429,8 +429,11 @@ namespace
     ::x0::ModReg g_ls_reg(::x0::Mod::session, "loadscreen", &ls_init);
 }
 
+extern "C" void s2m_lsh_mod_load();
+
 extern "C" bool s2m_ls_before_load()
 {
+    s2m_lsh_mod_load();
     if (!g_h.on) return false;
     release("new save load");
     return true;

@@ -18,6 +18,7 @@
 
 extern "C" bool s2m_solo_join_pass(int on, int* asked, int* allowed, unsigned* mask);
 extern "C" bool s2m_ls_before_load();
+extern "C" int s2m_lsh_self_loads();
 
 extern "C" {
 bool s2m_save_no_info(std::string*, std::string*, std::string*, std::string*) { return false; }
@@ -517,6 +518,7 @@ public:
         if (!x0::call0(mp, L"XLoadLastSave")) { err = "XLoadLastSave falhou"; return false; }
         return true;
     }
+    int selfLoads() override { return s2m_lsh_self_loads(); }
     int loadBegins(std::string& guid) override
     {
         char g[40] = {};

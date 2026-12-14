@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "s2m_save.h"
+#include "s2m_csave_logic.h"
 #include "s2m_text.h"
 #include "s2m_worn.h"
 #include <algorithm>
@@ -189,6 +190,11 @@ namespace s2m_save
             bool svExact = false;
             std::string svTok;
             std::optional<std::string> loadTok;
+            // n7guard: rolling snapshot of this client's character while it plays in the host's session
+            std::optional<Snapshot> guard, guardNew;
+            size_t guardCur = 0;
+            double guardAt = -1e9;
+            int guardSelf = 0, guardNewSelf = 0, guardSess = -1, guardNewSess = -1;
         };
         struct Join
         {
@@ -1497,6 +1503,110 @@ namespace s2m_save
             return n;
         }
 
+        // n7guard: build the rolling snapshot a few loot ids per tick (a full pass is hundreds of game calls), only while
+        // the client is settled in the host's session on the pawn whose boot decision is done (never on a freshly loaded one).
+        void guardTick(double t)
+        {
+            if (fl("n7guard", 1) != 1 || fl("csave") != 1 || !client() || LOOT.empty() || E->selfLoads() < 0) { N.guard.reset(); N.guardNew.reset(); return; }
+            Id pw = pawn();
+            int sess = N.sess ? *N.sess : -1;
+            bool settled = valid(pw) && sess >= 0 && E->peerState() == peerUp && N.stage == "idle" && !Q.rbWait && Q.bootRec && Q.bootRec->done &&
+                           Q.bootRec->addr == pw && !E->downed();
+            if (!settled) { N.guardNew.reset(); return; }
+            if (N.guardNew && (N.guardNew->addr != pw || N.guardNewSess != sess || E->selfLoads() != N.guardNewSelf)) N.guardNew.reset();
+            if (!N.guardNew)
+            {
+                if (t < N.guardAt + fl("n7guardgap", 10)) return;
+                Snapshot S;
+                S.addr = pw;
+                S.at = t;
+                N.guardNew = S;
+                N.guardCur = 0;
+                N.guardNewSelf = E->selfLoads();
+                N.guardNewSess = sess;
+            }
+            Snapshot& S = *N.guardNew;
+            int per = (int)fl("n7guardper", 40);
+            if (per < 1) per = 1;
+            for (int i = 0; i < per && N.guardCur < LOOT.size(); ++i, ++N.guardCur)
+            {
+                int n = 0;
+                if (E->itemCount(pw, LOOT[N.guardCur], n) && n > 0) S.items[LOOT[N.guardCur]] = n;
+            }
+            if (N.guardCur < LOOT.size()) return;
+            N.guardAt = t;
+            if (!E->money(pw, S.money)) { N.guardNew.reset(); return; }
+            std::string cs;
+            if (E->worn(pw, cs)) S.worn = s2m_worn::parse(cs);
+            QT T = globalQT();
+            if (T)
+                for (auto it = S.items.begin(); it != S.items.end();)
+                {
+                    if (T(it->first)) it = S.items.erase(it);
+                    else ++it;
+                }
+            S.at = t;
+            if (!N.guard) L(F("NOLA n7guard: first snapshot of this player's co-op character (%d items, money %d)", sum(S.items), (int)S.money));
+            N.guard = S;
+            N.guardSelf = N.guardNewSelf;
+            N.guardSess = sess;
+            N.guardNew.reset();
+        }
+
+        bool guardWant(Id pw, std::string& why)
+        {
+            csx::Guard g;
+            g.on = fl("n7guard", 1) == 1;
+            g.have = N.guard.has_value();
+            g.snapPawn = N.guard ? N.guard->addr : 0;
+            g.pawn = pw;
+            g.snapSess = N.guardSess;
+            g.sess = N.sess ? *N.sess : -1;
+            g.snapSelf = N.guardSelf;
+            g.self = E->selfLoads();
+            g.age = N.guard ? now() - N.guard->at : 0;
+            g.maxAge = fl("n7guardmax", 900);
+            csx::GuardAct a = csx::guard_decide(g);
+            why = csx::guard_name(a);
+            return a == csx::GuardAct::restore;
+        }
+
+        // Copy the guarded character into a snapshot that n7Stage restores after the load.
+        void guardArm(Snapshot& into)
+        {
+            into.items = N.guard->items;
+            into.money = N.guard->money;
+            into.worn = N.guard->worn;
+            into.wornDone = false;
+            into.reEq.clear();
+            into.qt.reset();
+            into.skip = false;
+            into.exact = false;
+            into.fresh = false;
+        }
+
+        // The player loaded one of their own saves while in the host's session: give the character back.
+        bool guardRestore(Id pw, const char* what)
+        {
+            std::string why;
+            if (!guardWant(pw, why))
+            {
+                if (N.guard && why != "no player load") L(std::string("NOLA n7guard: ") + what + ": character not restored (" + why + ")");
+                return false;
+            }
+            Snapshot S;
+            guardArm(S);
+            S.addr = N.guard->addr;
+            S.at = now();
+            L(F("NOLA n7guard: %s after a load this player started (quickload or load menu, not the host): the character comes back from the snapshot of %.0f s ago (%d items, money %d)",
+                what, now() - N.guard->at, sum(S.items), (int)S.money));
+            N.snap = S;
+            N.stage = "load";
+            N.qiReset = false;
+            N.guard.reset();
+            return true;
+        }
+
         void n7Boot(const std::string& cid, int kh)
         {
             if (fl("csave") != 1) return;
@@ -1512,6 +1622,7 @@ namespace s2m_save
             if (!other && Rc.n <= kh)
             {
                 L(F("NOLA n7boot: o save carregado do cliente casa com o do host (campanha %s, %d passos, host %d)%s", cid.c_str(), Rc.n, kh, Rc.n < kh ? ": o catch-up aplica o resto" : ""));
+                guardRestore(pw, "client save matches the host");
                 return;
             }
             std::string why = other ? F("e da campanha %s e o host esta na %s", ts(Rc.cid).c_str(), cid.c_str()) : F("tem %d passos do host e o save do host so %d (adiantado)", Rc.n, kh);
@@ -1520,6 +1631,7 @@ namespace s2m_save
             if (N.shared && fl("n7shared") != 1)
             {
                 L("NOLA n7boot: o save carregado do cliente " + why + "; a pasta de saves e a MESMA do host (D13), nao ha save pareado para carregar; " + rest);
+                guardRestore(pw, "shared save folder");
                 return;
             }
             std::optional<Row> pick;
@@ -1528,6 +1640,7 @@ namespace s2m_save
             {
                 L("NOLA n7boot: o save carregado do cliente " + why + " e nenhum outro save do cliente da campanha " + cid + " tem <= " + std::to_string(kh) + " passos" +
                   (fl("n7sv") == 1 ? "" : " (n7sv=0)") + ": " + rest);
+                guardRestore(pw, "no paired save");
                 return;
             }
             L(F("NOLA n7boot: o save carregado do cliente %s -> carrego o save pareado %s (%d passos do host, campanha %s)", why.c_str(), sub8(pick->guid).c_str(), pick->tot, cid.c_str()));
@@ -1535,6 +1648,13 @@ namespace s2m_save
             N.loadTok.reset();
             n7FollowImpl();
             if (N.snap && other) N.snap->skip = true;
+            std::string gw;
+            if (N.snap && guardWant(pw, gw))
+            {
+                guardArm(*N.snap);
+                L("NOLA n7guard: this player loaded one of their own saves: after the paired save, the character comes back from the snapshot");
+                N.guard.reset();
+            }
             if (N.stage == "idle") N.bootGo = false;
         }
 
@@ -1905,6 +2025,7 @@ namespace s2m_save
             }
             else if (hl < N.hl) N.hl = hl;
             if (N.stage != "idle") n7Stage();
+            guardTick(t);
         }
 
         void hgMark(double seenAt)

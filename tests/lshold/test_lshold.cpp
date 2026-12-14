@@ -1,4 +1,5 @@
 #include "s2m_lshold_logic.h"
+#include "s2m_csave_logic.h"
 #include <string>
 #include "s2m_solo_logic.h"
 #include "s2m_wpkg.h"
@@ -92,6 +93,34 @@ int main()
     count_pass(pc, true, kAutoType, false);
     count_pass(pc, true, kAutoType, true);
     check(pc.asked == 2 && pc.allowed == 1, "pass window counts CanSaveNow(Auto) asked/allowed");
+    // Player-started loads in the host's session (NOLA issues #123 and #96: F8 loaded an old character).
+    {
+        auto g = ok(); g.joined = true;
+        check(lsh::self_load(g, false), "self load: joined client, world load the mod did not ask for");
+        check(!lsh::self_load(g, true), "self load: the mod asked for this load (follows the host)");
+        auto h = g; h.joined = false; check(!lsh::self_load(h, false), "self load: not yet in the host's session (joining load)");
+        h = g; h.client = false; check(!lsh::self_load(h, false), "self load: host never counts");
+        h = g; h.relay = false; check(!lsh::self_load(h, false), "self load: solo game (no relay)");
+        h = g; h.loadDelegate = false; check(!lsh::self_load(h, false), "self load: other delegate is not a world load");
+        h = g; h.loadBegan = false; check(!lsh::self_load(h, false), "self load: main-menu save read is not a world load");
+    }
+    {
+        using csx::GuardAct;
+        csx::Guard g;
+        g.on = true; g.have = true; g.snapPawn = 0x1000; g.pawn = 0x2000; g.snapSess = 3; g.sess = 3; g.snapSelf = 0; g.self = 1; g.age = 30; g.maxAge = 900;
+        check(csx::guard_decide(g) == GuardAct::restore, "guard: player load after the snapshot, new pawn, same session -> restore");
+        auto h = g; h.on = false; check(csx::guard_decide(h) == GuardAct::off, "guard: n7guard=0");
+        h = g; h.have = false; check(csx::guard_decide(h) == GuardAct::nosnap, "guard: no snapshot yet (first load of the session)");
+        h = g; h.pawn = h.snapPawn; check(csx::guard_decide(h) == GuardAct::samepawn, "guard: same pawn, nothing was loaded");
+        h = g; h.pawn = 0; check(csx::guard_decide(h) == GuardAct::samepawn, "guard: no pawn");
+        h = g; h.sess = 4; check(csx::guard_decide(h) == GuardAct::othersess, "guard: snapshot from another co-op session");
+        h = g; h.sess = -1; h.snapSess = -1; check(csx::guard_decide(h) == GuardAct::othersess, "guard: session unknown");
+        h = g; h.self = 0; check(csx::guard_decide(h) == GuardAct::noself, "guard: the mod's own load (host followed) keeps its own rules");
+        h = g; h.snapSelf = 2; h.self = 2; check(csx::guard_decide(h) == GuardAct::noself, "guard: snapshot taken after the last player load");
+        h = g; h.age = 901; check(csx::guard_decide(h) == GuardAct::stale, "guard: snapshot older than n7guardmax");
+        h = g; h.age = -1; check(csx::guard_decide(h) == GuardAct::stale, "guard: clock went back");
+        check(std::string(csx::guard_name(GuardAct::noself)) == "no player load", "guard: names");
+    }
     std::printf("%s %d fail(s)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

@@ -295,6 +295,10 @@ sn3usesec	i	2
 sn7	i	0
 sn7conf	i	5
 sn7eq	i	0
+sn7guard	i	1
+sn7guardgap	i	10
+sn7guardmax	i	900
+sn7guardper	i	40
 sn7per	i	4
 sn7poll	i	2
 sn7shared	i	0
