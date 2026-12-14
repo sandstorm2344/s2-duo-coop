@@ -129,8 +129,8 @@ static void test_steam_texts()
     check(nola_steam::text(note(K::join_fail, "Ana", 0, 0), Lang::en, false).find("Couldn't reach that call on Steam") == 0, "steam: popup text unchanged");
     s2r::SteamNote nn = note(K::join_fail, "Ana", 0, 0);
     nn.code = s2r::steam::ENTER_NOT_NOLA;
-    check(nola_steam::text(nn, Lang::pt, false) == "N\xc3\xa3o deu para alcan\xc3\xa7" "ar esse chamado pela Steam: n\xc3\xa3o \xc3\xa9 um lobby de co-op do NOLA", "steam: not a NOLA lobby reason in pt");
-    check(nola_steam::text(nn, Lang::es, false) == "No se pudo alcanzar ese llamado por Steam: no es un lobby de co-op de NOLA", "steam: not a NOLA lobby reason in es");
+    check(nola_steam::text(nn, Lang::pt, false) == "N\xc3\xa3o deu para alcan\xc3\xa7" "ar esse chamado pela Steam: n\xc3\xa3o \xc3\xa9 um lobby de co-op do NOLA Sandstorm", "steam: not a NOLA lobby reason in pt");
+    check(nola_steam::text(nn, Lang::es, false) == "No se pudo alcanzar ese llamado por Steam: no es un lobby de co-op de NOLA Sandstorm", "steam: not a NOLA lobby reason in es");
     nn.code = 9;
     check(nola_steam::text(nn, Lang::en, false) == "Couldn't reach that call on Steam: community ban", "steam: community ban reason");
     nn.code = 99;

@@ -52,7 +52,7 @@ def check_case(case):
         )
         output = result.stdout + result.stderr
         if case == "manual":
-            assert result.returncode != 0 and "NOLA files remain" in output, output
+            assert result.returncode != 0 and "NOLA Sandstorm files remain" in output, output
             assert dll.read_bytes() == b"manual install", "Keep a backed-up manual installation"
             assert "[ok] uninstall done" not in output, output
         else:
