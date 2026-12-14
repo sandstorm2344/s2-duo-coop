@@ -1,0 +1,106 @@
+name: build
+
+# Builds the mod DLL (and the UE4SS DLL it runs on) on a GitHub Windows machine.
+# Needs the repository secret UEPSEUDO_TOKEN: a classic personal access token with
+# `repo` scope, from a GitHub account linked to Epic Games (RE-UE4SS needs the
+# private Re-UE4SS/UEPseudo repo).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'cppbuild/**'
+      - 'data/**'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RE_UE4SS_COMMIT: 5e62799
+  RE_UE4SS_DIR: D:\re
+  BUILD_DIR: D:\b
+
+jobs:
+  dll:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Check the UEPseudo token is set
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.UEPSEUDO_TOKEN }}
+        run: |
+          if (-not $env:TOKEN) {
+            Write-Host "::error::The repository secret UEPSEUDO_TOKEN is missing. Link your GitHub account to Epic Games, accept the EpicGames org invite, then add a classic token with repo scope as UEPSEUDO_TOKEN (Settings > Secrets and variables > Actions)."
+            exit 1
+          }
+
+      - uses: actions/checkout@v4
+
+      - name: Get RE-UE4SS and its submodules
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.UEPSEUDO_TOKEN }}
+        run: |
+          git config --global core.longpaths true
+          git config --global url."https://x-access-token:$($env:TOKEN)@github.com/".insteadOf "git@github.com:"
+          git clone https://github.com/UE4SS-RE/RE-UE4SS.git $env:RE_UE4SS_DIR
+          git -C $env:RE_UE4SS_DIR checkout $env:RE_UE4SS_COMMIT
+          git -C $env:RE_UE4SS_DIR submodule update --init --recursive
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Could not fetch RE-UE4SS submodules. If UEPseudo failed, the token's account has no access to Re-UE4SS/UEPseudo (link GitHub to Epic Games and accept the EpicGames org invite)."
+            exit 1
+          }
+          git config --global --unset url."https://x-access-token:$($env:TOKEN)@github.com/".insteadOf
+
+      - name: Rust (MSVC toolchain)
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+          rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\.cargo\registry
+            ~\.cargo\git
+          key: cargo-${{ runner.os }}-${{ env.RE_UE4SS_COMMIT }}
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $rustc = (rustup which rustc).Replace('\', '/')
+          cmake -S cppbuild -B $env:BUILD_DIR -G "Visual Studio 17 2022" -A x64 `
+            "-DRE_UE4SS_DIR=$($env:RE_UE4SS_DIR.Replace('\', '/'))" `
+            "-DRust_COMPILER=$rustc" `
+            -DS2X_RELEASE=ON
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --build $env:BUILD_DIR --config Game__Shipping__Win64 --target NolaNative -- /m
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Collect the DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $dlls = Get-ChildItem $env:BUILD_DIR -Recurse -File -Include NolaNative.dll, NolaNative.pdb, UE4SS.dll, UE4SS.pdb |
+            Where-Object { $_.FullName -match 'Game__Shipping__Win64' }
+          if (-not ($dlls | Where-Object Name -eq 'NolaNative.dll')) { Write-Host "::error::NolaNative.dll was not built"; exit 1 }
+          $dlls | ForEach-Object { Copy-Item $_.FullName dist\; Write-Host $_.FullName }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s2-duo-coop-dll-${{ github.sha }}
+          path: dist/
+          retention-days: 30
