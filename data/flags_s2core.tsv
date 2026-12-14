@@ -255,6 +255,8 @@ sldblk	i	0
 sldblkr	i	3000
 sldclose	i	4
 sldhold	i	1
+sldhostq	i	1
+sldhostqwait	f	0.5
 sldkill	i	3
 sldsave	i	1
 sldsavekeep	i	604800

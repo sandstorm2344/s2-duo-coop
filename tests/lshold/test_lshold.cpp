@@ -1,5 +1,6 @@
 #include "s2m_lshold_logic.h"
 #include "s2m_csave_logic.h"
+#include "s2m_dlgview.h"
 #include <string>
 #include "s2m_solo_logic.h"
 #include "s2m_wpkg.h"
@@ -120,6 +121,21 @@ int main()
         h = g; h.age = 901; check(csx::guard_decide(h) == GuardAct::stale, "guard: snapshot older than n7guardmax");
         h = g; h.age = -1; check(csx::guard_decide(h) == GuardAct::stale, "guard: clock went back");
         check(std::string(csx::guard_name(GuardAct::noself)) == "no player load", "guard: names");
+    }
+    // Joiner stuck in a host-only mission dialog (NOLA issue #115, Yanov / E12_MQ01).
+    {
+        const std::set<std::string> ms = {"e12_mq01", "ancq01_p", "e05_sq02"};
+        std::string w;
+        check(s2m_dlgview::mission_of("e12_mq01_dialog_yanovstart_prypat_65211", ms) == "e12_mq01", "mission of a quest answer");
+        check(s2m_dlgview::mission_of("ancq01_p_dialog_x_1", ms) == "ancq01_p", "mission id with an underscore");
+        check(s2m_dlgview::mission_of("e12_mq011_dialog_x", ms).empty(), "no partial id match (e12_mq011 is not e12_mq01)");
+        check(s2m_dlgview::mission_of("e12", ms).empty() && s2m_dlgview::mission_of("_e12_mq01_x", ms).empty(), "no id: no mission");
+        check(s2m_dlgview::host_only({"e12_mq01_dialog_yanovstart_prypat_65211", "e12_mq01_dialog_yanovstart_prypat_65212", "e12_mq01_dialog_yanovstart_prypat_65213"}, ms, w) && w == "e12_mq01",
+              "three answers of the host-only mission: the joiner hands the dialog back");
+        check(!s2m_dlgview::host_only({"e12_mq01_dialog_yanovstart_prypat_65211", "trader_trade_1"}, ms, w) && w.empty(), "a trade/goodbye answer leaves the dialog usable");
+        check(!s2m_dlgview::host_only({}, ms, w), "no answers on screen yet: undecided");
+        check(!s2m_dlgview::host_only({"e12_mq01_dialog_x"}, {}, w), "qmuteq=0: nothing is host-only");
+        check(!s2m_dlgview::host_only({"e07_mq02_dialog_x"}, ms, w), "a mission that also runs on the joiner");
     }
     std::printf("%s %d fail(s)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
