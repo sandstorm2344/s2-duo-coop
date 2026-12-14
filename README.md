@@ -28,6 +28,8 @@ What is different from NOLA:
 2. **After playing, both players run `collect_logs.bat`** (in the unzipped `NOLA-Sandstorm-Auto` folder, next to `install.bat`). It puts the reports, the last session logs and the text of the game's newest crash reports into one zip on the Desktop.
 3. **Send both zips** with a sentence about what you were doing.
 
+**Stuck?** If you can't move, can't leave a dialog or menu, or the screen stays black after a scene, press **Ctrl+End**. It ends any dialog, stops the body animation (lying, waking up, stash pose), clears a screen fade, and gives back movement and controls. Press Ctrl+F10 first if you can, so we get a report of how you got stuck.
+
 Reports and logs are masked before they are written (no IP addresses, Steam ids, user or PC names). Nothing is sent anywhere by the mod. The reports are in `C:\nola_bridge\reports` if you want to look at them. Set `reportpair=0` in `flags.txt` to stop the other PC from saving its side.
 
 ## Documentation

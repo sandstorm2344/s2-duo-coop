@@ -262,6 +262,23 @@ class XEnv : public s2t::Env
         return false;
     }
     void uiWaitNote() override { x0::ui_msg("tpfui", nola_text::tx(nola_text::T::tp_ui), 8); }
+    bool unstuckPose(std::string& out) override
+    {
+        auto tb = [](bool b) { return std::string(b ? "true" : "false"); };
+        out.clear();
+        Ref p = pawn();
+        if (p)
+        {
+            x0::Call c(p, L"StopAnimMontage");
+            c.o(L"AnimMontage", Ref{});
+            out += "montage=" + tb(c.run());
+        }
+        Ref pc = x0::first_of(L"PlayerController"), cam;
+        if (pc && x0::prop<Ref>(pc, "PlayerCameraManager", cam) && cam) out += " fade=" + tb(x0::call0(cam, L"StopCameraFade"));
+        Ref aa = x0::first_of(L"CustomConsoleManagerAA");
+        if (aa) out += " dialogs=" + tb(x0::call0(aa, L"XClearDialogQueue"));
+        return true;
+    }
 
     s2t::TraceHit trace(double ax, double ay, double az, double bx, double by, double bz) override
     {
@@ -369,6 +386,13 @@ X0_MODULE(travel)
     std::string tsv;
     x0::data("s2u_cine.tsv", tsv);
     s2m_travel_init(&g_env, tsv);
+    // Unstuck key (NOLA Sandstorm): Ctrl+End by default (unstuckkey, a Windows virtual-key code; 0 = off).
+    int uk = (int)x0::fi("unstuckkey", 0x23);
+    if (uk > 0)
+        x0::key(x0::Mod::travel, uk, [] {
+            s2m_travel_unstuck();
+            x0::ui_msg("unstuck", nola_text::tx(nola_text::T::unstuck_done), 8);
+        }, {0x11 /* VK_CONTROL */});
     x0::every(x0::Mod::travel, "travelA", x0::Rate::t100, [] { if (x0::port(x0::Mod::travel)) s2m_travel_tick_a(); });
     x0::every(x0::Mod::travel, "travelB", x0::Rate::t100, [] { if (x0::port(x0::Mod::travel)) s2m_travel_tick_b(); });
     x0::own_tag(x0::Mod::travel, "V", [] {

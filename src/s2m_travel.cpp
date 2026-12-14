@@ -556,6 +556,27 @@ void Travel::cineTick0() {
     }
 }
 
+std::string Travel::unstuck() {
+    std::string r;
+    auto add = [&](const std::string& s) {
+        if (!s.empty()) r += (r.empty() ? "" : " ") + s;
+    };
+    if (tpf_.job) {
+        tpfEnd("unstuck");
+        add("teleport=cancelled");
+    }
+    if (cineRestore("unstuck key")) add("freeze=released");
+    if (env_->pawnValid()) {
+        std::string pose;
+        env_->unstuckPose(pose);
+        add(pose);
+        if (!env_->lifeDownFrozen()) add(std::string("mov=") + tf(env_->setMovementMode(1)));
+        add(std::string("input=") + tf(env_->enableInput()));
+    }
+    log("NOLA unstuck: the player pressed the unstuck key: " + (r.empty() ? std::string("no pawn") : r));
+    return r;
+}
+
 bool Travel::cineRestore(const std::string& why) {
     if (!cv_.fz) return false;
     Freeze F = *cv_.fz;
@@ -1505,6 +1526,7 @@ void s2m_travel_tick_a() { if (g_travel) g_travel->tickA(); }
 void s2m_travel_tick_b() { if (g_travel) g_travel->tickB(); }
 std::string s2m_travel_out_v() { return g_travel ? g_travel->outV() : std::string(); }
 std::string s2m_travel_out_ft() { return g_travel ? g_travel->outFt() : std::string(); }
+std::string s2m_travel_unstuck() { return g_travel ? g_travel->unstuck() : std::string(); }
 bool s2m_travel_remote_cine() { return g_travel && g_travel->remoteCine(); }
 bool s2m_travel_cine_on() { return g_travel && g_travel->cineOn(); }
 bool s2m_travel_frozen() { return g_travel && g_travel->frozen(); }

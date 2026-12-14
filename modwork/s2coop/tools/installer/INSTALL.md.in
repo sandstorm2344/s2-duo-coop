@@ -51,7 +51,7 @@ The settings file is `{{BRIDGE}}\flags.txt`. It is a plain text file with one `k
 Every other line in `flags.txt` is a tuning value that the mod needs in this exact form; leave those alone. Running `install.bat` again rewrites `net` and `netpeer` from your answers.
 
 ## 5. When something goes wrong
-Press **Ctrl+F10** in the game right away, on either PC: both PCs save a bug report of that moment (same report id). After playing, both players double-click `collect_logs.bat` (next to `install.bat`): it puts the reports, the last session logs and the text of the newest game crash reports into one zip on the Desktop. Send both zips. Everything in them is masked (no IP addresses, Steam ids, user or PC names), and nothing is sent anywhere by the mod.
+Press **Ctrl+F10** in the game right away, on either PC: both PCs save a bug report of that moment (same report id). After playing, both players double-click `collect_logs.bat` (next to `install.bat`): it puts the reports, the last session logs and the text of the newest game crash reports into one zip on the Desktop. Send both zips. If you are stuck (cannot move, cannot leave a dialog, black screen after a scene), press **Ctrl+End**: it gives back control. Everything in the zips is masked (no IP addresses, Steam ids, user or PC names), and nothing is sent anywhere by the mod.
 
 ## 6. Uninstall
 Close the game and double-click `uninstall.bat` (in the same unzipped folder as `install.bat`). It restores every file it replaced from its backup, removes the NOLA Sandstorm files and the firewall rule. Your saves are not touched.
