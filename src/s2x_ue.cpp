@@ -85,27 +85,64 @@ namespace x0::in
             log(std::string("NUM0: ponte ") + (g_on ? "true" : "false"));
         }
 
+        // Paired report (NOLA Sandstorm): the report key on one PC asks the other PC for its side too, so a co-op bug comes
+        // with both logs. The id goes out in tag RPT for kRptSecs after the press; the other PC writes one report per id.
+        const double kRptSecs = 60;
+        std::string g_rptOut;
+        double g_rptOutAt = -1e9;
+        std::string g_rptSeen;
+
+        bool rpt_id_ok(std::string_view v)
+        {
+            if (v.empty() || v.size() > 48) return false;
+            for (char c : v)
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '-')) return false;
+            return true;
+        }
+
         // Report key (1.4.1): a marker in the session log + one file with the session so far, for the player to send us.
-        void report_key()
+        // peer: written because the other player pressed the key (same id in both files).
+        void write_report(const std::string& id, bool peer)
         {
             SYSTEMTIME t;
             GetLocalTime(&t);
-            char h[400];
+            char h[600];
 #ifdef S2X_RELEASE
             const char* kind = "release";
 #else
             const char* kind = "dev";
 #endif
-            std::snprintf(h, sizeof h, "NOLA report\r\nwhen: %04d-%02d-%02d %02d:%02d:%02d (local time of this PC)\r\nbuild: %s %s (%s)\r\nrole: %s\r\nmade by: the report key (Ctrl+F10)",
-                          t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, __DATE__, __TIME__, kind, role().c_str());
+            std::snprintf(h, sizeof h,
+                          "NOLA Sandstorm report\r\nwhen: %04d-%02d-%02d %02d:%02d:%02d (local time of this PC)\r\nbuild: %s %s (%s)\r\nrole: %s\r\nmade by: %s\r\nreport id: %s (the "
+                          "other player's report with the same id is the other side of this moment)",
+                          t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, __DATE__, __TIME__, kind, role().c_str(),
+                          peer ? "the other player's report key (Ctrl+F10 on their PC)" : "the report key (Ctrl+F10)", id.c_str());
             std::wstring p = slog::report(h, now());
             std::string name = p.empty() ? std::string() : s2r::narrow(p.substr(p.find_last_of(L"\\/") + 1));
             if (p.empty()) log("NOLA report: the report file could not be written");
-            else log("NOLA report: written to reports\\" + name + " in the NOLA folder; completed with what follows in 20 s");
-            std::string m = nola_text::tx(p.empty() ? nola_text::T::report_failed : nola_text::T::report_saved);
+            else log("NOLA report: written to reports\\" + name + " in the NOLA folder (id " + id + (peer ? ", asked by the other player" : "") + "); completed with what follows in 20 s");
+            std::string m = nola_text::tx(p.empty() ? nola_text::T::report_failed : (peer ? nola_text::T::report_partner : nola_text::T::report_saved));
             size_t ph = m.find("%s");  // the text is a translation: put the name in by hand, never as a format string
             if (ph != std::string::npos) m.replace(ph, 2, name);
             ui_top("nolareport", m, 10);
+        }
+
+        void report_key()
+        {
+            SYSTEMTIME t;
+            GetLocalTime(&t);
+            char id[48];
+            std::snprintf(id, sizeof id, "%04d%02d%02d_%02d%02d%02d-%s", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, role() == "host" ? "h" : "c");
+            write_report(id, false);
+            g_rptOut = id;
+            g_rptOutAt = now();
+        }
+
+        void report_peer(std::string_view v)
+        {
+            if (!rpt_id_ok(v) || v == g_rptSeen || v == g_rptOut) return;
+            g_rptSeen = std::string(v);
+            write_report(g_rptSeen, true);
         }
 
         void setup()
@@ -115,6 +152,11 @@ namespace x0::in
             key(Mod::x0, VK_NUMPAD0, [] { toggle(); });
             int rk = (int)fi("reportkey", VK_F10);
             if (rk > 0) key(Mod::x0, rk, [] { report_key(); }, {VK_CONTROL});
+            if (fi("reportpair", 1) == 1)
+            {
+                own_tag(Mod::x0, "RPT", [] { return now() - g_rptOutAt < kRptSecs ? g_rptOut : std::string(); });
+                on_tag(Mod::x0, "RPT", [](std::string_view v, const Snap&) { report_peer(v); });
+            }
             every(Mod::x0, "slog", Rate::t1000, [] { slog::tick(now()); });
 #ifndef S2X_RELEASE
             cmd(Mod::x0, "report", [](const std::vector<std::string>&) { report_key(); return std::string("report: done"); });  // dev command: the same as the key

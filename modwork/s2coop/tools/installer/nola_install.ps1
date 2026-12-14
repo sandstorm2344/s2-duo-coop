@@ -726,11 +726,69 @@ function Uninstall {
 }
 
 # ---------------------------------------------------------------------------
+# Collect logs: one zip on the Desktop with everything we need to fix a bug
+# ---------------------------------------------------------------------------
+# Takes the bug reports (Ctrl+F10 in the game) and the last session logs from
+# the mod folder (both are already masked: no IP addresses, Steam ids, user or
+# PC names), plus the text files of the game's newest crash reports with the
+# user and PC names masked. Memory dumps are not taken. Nothing is sent
+# anywhere: you send the zip yourself.
+function Mask-Text([string]$t) {
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME)) {
+        if ($v -and $v.Length -ge 3) { $t = $t -ireplace [regex]::Escape($v), '<masked>' }
+    }
+    return $t
+}
+
+function Collect {
+    $br = $script:Bridge
+    if (-not $br) { $br = $env:S2_BRIDGE }
+    if (-not $br) { $br = $DefaultBridge }
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $name = 'NOLA-Sandstorm-logs-' + $stamp
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) $name
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $n = 0
+    foreach ($sub in @('reports', 'logs')) {
+        $src = Join-Path $br $sub
+        if (-not (Test-Path $src)) { continue }
+        $dst = Join-Path $tmp $sub
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        foreach ($f in (Get-ChildItem $src -File)) { Copy-Item $f.FullName $dst; $n++ }
+    }
+    $crash = Join-Path $env:LOCALAPPDATA 'Stalker2\Saved\Crashes'
+    if (Test-Path $crash) {
+        foreach ($d in (Get-ChildItem $crash -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 3)) {
+            $dst = Join-Path (Join-Path $tmp 'crashes') $d.Name
+            New-Item -ItemType Directory -Force $dst | Out-Null
+            foreach ($f in (Get-ChildItem $d.FullName -File | Where-Object { @('.xml', '.log', '.txt', '.json') -contains $_.Extension.ToLowerInvariant() -or $_.Name -like '*.runtime-xml' })) {
+                $t = [System.IO.File]::ReadAllText($f.FullName)
+                [System.IO.File]::WriteAllText((Join-Path $dst $f.Name), (Mask-Text $t))
+                $n++
+            }
+        }
+    }
+    if ($n -eq 0) {
+        Remove-Item -Recurse -Force $tmp
+        Say ('No reports or logs found in ' + $br + ' and no game crash reports. Play a co-op session first, and press Ctrl+F10 in the game when something goes wrong.')
+        return 1
+    }
+    $desk = [Environment]::GetFolderPath('Desktop')
+    $zip = Join-Path $desk ($name + '.zip')
+    Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $zip -Force
+    Remove-Item -Recurse -Force $tmp
+    Say ('[ok] ' + $n + ' files collected into ' + $zip)
+    Say 'Send that zip to whoever is fixing the bug. Both players should run this after a co-op bug.'
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Start
 # ---------------------------------------------------------------------------
 function Run {
     $script:Game = $script:Game.Trim('"').TrimEnd('\')
     $script:Steam = $Steam.TrimEnd('\')
+    if ($Action.ToLowerInvariant() -eq 'collect') { return Collect }
     Load-Payload
     Say ('=== NOLA Sandstorm setup ' + $NolaVersion + ' ===')
     $verb = $Action.ToLowerInvariant()
@@ -748,7 +806,7 @@ function Run {
     }
     if ($verb -eq 'uninstall') { return Uninstall }
     if ($verb -eq 'install') { return Install }
-    Fail ('unknown -Action: ' + $Action + ' (use install, uninstall or find)')
+    Fail ('unknown -Action: ' + $Action + ' (use install, uninstall, collect or find)')
 }
 
 $rc = 1

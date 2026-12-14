@@ -10,6 +10,7 @@ First changes on top of NOLA v1.6.1 (STALKER 2 patch 2.1, Steam build 26123434).
 - **Own Steam lobbies:** NOLA Sandstorm lobbies are tagged `nola=sandstorm1` (NOLA uses `2`), so NOLA and NOLA Sandstorm players never join each other.
 - **Cloud build:** a GitHub Actions workflow builds the DLL on Windows. The RE-UE4SS path in `cppbuild` is now the `RE_UE4SS_DIR` CMake setting.
 - **Old gear after a quickload (NOLA issues [#123](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/123) and [#96](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/96)):** a joiner who pressed the quickload key (F8) or used the load menu in the host's game got the gear of that old save. The mod now keeps a rolling snapshot of the joiner's items, money and worn gear (taken a few items per frame, every 10 s), notices loads the player started (as opposed to loads that follow the host), and gives the character back after them. Setting `n7guard=0` turns it off.
+- **Bug reports from both PCs:** pressing Ctrl+F10 on either PC now also makes the other PC save its side of the same moment (same report id in both files; `reportpair=0` turns it off). New `collect_logs.bat` next to `install.bat` zips the reports, the last session logs and the text of the newest game crash reports (masked, no memory dumps) onto the Desktop.
 - **Docs:** INSTALL.md named the wrong game build (25382007); the mod checks for 26123434.
 
 ## v1.6.1 (2026-12-09)

@@ -22,6 +22,14 @@ What is different from NOLA:
 - Both players on the same NOLA Sandstorm version.
 - For Steam play: the two players are Steam friends, with the Steam overlay on. For IP play: the PCs can reach each other on a LAN or through a VPN.
 
+## When something goes wrong while playing
+
+1. **Press Ctrl+F10 right away**, on either PC. The mod saves a bug report: this PC's session log up to now, plus the next 20 seconds. The other player's PC saves its side of the same moment automatically (both files have the same report id), so a co-op bug comes with both logs.
+2. **After playing, both players run `collect_logs.bat`** (in the unzipped `NOLA-Sandstorm-Auto` folder, next to `install.bat`). It puts the reports, the last session logs and the text of the game's newest crash reports into one zip on the Desktop.
+3. **Send both zips** with a sentence about what you were doing.
+
+Reports and logs are masked before they are written (no IP addresses, Steam ids, user or PC names). Nothing is sent anywhere by the mod. The reports are in `C:\nola_bridge\reports` if you want to look at them. Set `reportpair=0` in `flags.txt` to stop the other PC from saving its side.
+
 ## Documentation
 
 | Page | What is in it |

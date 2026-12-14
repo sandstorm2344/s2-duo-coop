@@ -132,8 +132,8 @@ For this to work, `hostcfg` must stay on (see "Don't change" below).
 ## If something goes wrong
 
 - **Put your backup back.** Close the game and copy your `flags_backup.txt` over `flags.txt`.
-- **Or reinstall.** Run `NOLA-Setup.exe` again. It writes a fresh `flags.txt` with the defaults. Your saves are not touched.
-- **Still stuck?** [Open an issue](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/new) and tell us which line you changed. Please see the [README](README.md) for what to include.
+- **Or reinstall.** Run `install.bat` again. It writes a fresh `flags.txt` with the defaults. Your saves are not touched.
+- **Still stuck?** Press **Ctrl+F10** in the game, run `collect_logs.bat` and send the zip (see the [README](README.md#when-something-goes-wrong-while-playing)). Tell us which line you changed.
 
 ---
 
