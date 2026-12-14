@@ -22,6 +22,16 @@ What is different from NOLA:
 - Both players on the same NOLA Sandstorm version.
 - For Steam play: the two players are Steam friends, with the Steam overlay on. For IP play: the PCs can reach each other on a LAN or through a VPN.
 
+## Install a test build (both PCs)
+
+There is no NOLA Sandstorm installer yet. A test build goes on top of NOLA v1.6.1:
+
+1. Close the game. Download `NOLA-Auto.zip` from [NOLA's v1.6.1 release](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/releases/tag/v1.6.1), unzip it, run `install.bat` and pick Steam friends.
+2. Download the `s2-duo-coop-dll-...` artifact from the newest green run of the `build` workflow and unzip it (it holds `NolaNative.dll` and `UE4SS.dll`). Put `assets/nola_title.png` from this repository next to them for the new title art.
+3. Run `powershell -NoProfile -ExecutionPolicy Bypass -File tools\sandstorm_swap.ps1 -Build <that folder>`. It backs up NOLA's files to `Stalker2\Binaries\Win64\sandstorm_backup\` and copies the build in. `-Restore` puts NOLA's files back; NOLA's `uninstall.bat` removes everything.
+
+Both players need the same NOLA Sandstorm build.
+
 ## When something goes wrong while playing
 
 1. **Press Ctrl+F10 right away**, on either PC. The mod saves a bug report: this PC's session log up to now, plus the next 20 seconds. The other player's PC saves its side of the same moment automatically (both files have the same report id), so a co-op bug comes with both logs.
