@@ -2,6 +2,20 @@
 
 [← Back to the overview](README.md)
 
+## Open NOLA reports we need a log for
+
+These come from NOLA's issue tracker and could not be fixed from the code alone. If you hit one, press **Ctrl+F10** right away (both PCs save a report), then run `collect_logs.bat` on both PCs and send the zips. If you are stuck, **Ctrl+End** gives back control.
+
+- **Stash items a joiner put in disappear, or the joiner's stash always matches the host's** ([#114](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/114)). Most useful: Ctrl+F10 right after closing the stash.
+- **An item is duplicated when both players take it from the stash at the same time** ([#93](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/93)).
+- **A weapon dropped by one player and picked up by the other can be duplicated** ([#119](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/119)). The logs show two identical drops reported at once; we need a fresh pair of reports.
+- **Stuck while both players butcher the same mutant** ([#100](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/100)). Ctrl+End should free you.
+- **No bolt for the joiner after the host loads a save past the prologue** ([#113](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/113)). We need the bolt's item id from a log of your game.
+- **Psy effect stays on after leaving the area or after a revive** ([#73](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/73)).
+- **Crashes** ([#105](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/105), [#110](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/110)). `collect_logs.bat` takes the game's crash reports. Both players should own the same DLC (#110 was a joiner without Cost of Hope).
+
+## Older known issues (from NOLA)
+
 - **Game patch:** v1.6.1 needs the STALKER 2 patch Update 2.1 (Steam build 26123434). On older game builds use v1.2.0; on newer builds the co-op entries may be missing until NOLA Sandstorm is updated.
 
 - **Items a joiner picked up after the host's last save** come back as fresh items without their upgrades when the host reloads.
