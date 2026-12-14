@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  RE_UE4SS_COMMIT: 5e62799
+  RE_UE4SS_COMMIT: '5e62799'
   RE_UE4SS_DIR: D:\re
   BUILD_DIR: D:\b
 
@@ -52,7 +52,9 @@ jobs:
           git config --global core.longpaths true
           git config --global url."https://x-access-token:$($env:TOKEN)@github.com/".insteadOf "git@github.com:"
           git clone https://github.com/UE4SS-RE/RE-UE4SS.git $env:RE_UE4SS_DIR
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not clone RE-UE4SS"; exit 1 }
           git -C $env:RE_UE4SS_DIR checkout $env:RE_UE4SS_COMMIT
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::RE-UE4SS commit $($env:RE_UE4SS_COMMIT) not found"; exit 1 }
           git -C $env:RE_UE4SS_DIR submodule update --init --recursive
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Could not fetch RE-UE4SS submodules. If UEPseudo failed, the token's account has no access to Re-UE4SS/UEPseudo (link GitHub to Epic Games and accept the EpicGames org invite)."
