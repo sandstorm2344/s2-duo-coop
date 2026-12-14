@@ -730,6 +730,7 @@ sqhmax	i	100
 sqhbudget	i	20
 sqhrestart	i	1
 sqcuflags	i	1
+sqdeny	i	1
 sqdepthguard	i	1
 sqhzrate	i	1
 sqrearm	i	1

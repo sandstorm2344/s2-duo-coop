@@ -728,6 +728,7 @@ namespace s2m_quest
             std::optional<Qc> qc;
             std::optional<Qb> qb;
             std::optional<std::set<std::string>> qskip;
+            std::optional<std::set<std::string>> qdeny;
             std::optional<s2m_qnote::Table> qnote;
             int qrN = 0, cuVN = 0, cuIRN = 0;
             long long beat = 0;
@@ -3295,6 +3296,24 @@ namespace s2m_quest
             return sid && S.qskip->count(*sid) > 0;
         }
 
+        // s2c_deny.txt: host quest events a joiner never copies, live or in the catch-up, because the copy leaves the
+        // joiner stuck (first column the node SID, the rest a note). NOLA issue #117: E11_MQ03_PlayPostProcess.
+        bool qdeny(const std::optional<std::string>& sid)
+        {
+            if (!S.qdeny)
+            {
+                S.qdeny.emplace();
+                std::string text;
+                if (E->data("s2c_deny.txt", text))
+                    for (auto& ln : lines(text))
+                    {
+                        auto w = words(ln);
+                        if (!w.empty() && w[0][0] != '#') S.qdeny->insert(w[0]);
+                    }
+            }
+            return sid && fl("qdeny", 1) == 1 && S.qdeny->count(*sid) > 0;
+        }
+
         const s2m_qnote::Row* qnRow(const std::optional<std::string>& sid)
         {
             if (!S.qnote)
@@ -3582,6 +3601,7 @@ namespace s2m_quest
                 }
             }
             if (qpSkipI(sid)) return ret(-1, std::string("ja rodou no grafo do cliente (qpick): pulado"));
+            if (qdeny(sid)) return ret(-1, std::string("efeito que prende o cliente: nao copiado (s2c_deny)"));
             if (qskip(sid) && !(live && fl("qskipcatch", 1) == 1)) return ret(-1, std::string("no vivo no cliente (s2c_skip)"));
             bool cp = copyKind(kind);
             if (cp)

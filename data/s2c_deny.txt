@@ -1,0 +1,1 @@
+E11_MQ03_PlayPostProcess	NOLA issue #117 (Escape from the Cage): the copied blackout never clears on the joiner

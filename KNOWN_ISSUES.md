@@ -27,6 +27,7 @@
 - **Mixed versions:** v1.6.0 and v1.6.1 cannot play together; every player must install v1.6.1.
 - **Vendors:** trades are local to each player (own money, own copy of the stock). Two players at one vendor at the same time has not been tested.
 - **Team marks:** the opt-out has not been tested in a live session yet.
+- **Escape from the Cage:** the joiner keeps their weapons when the host is disarmed (each player keeps their own gear in co-op). The black screen part of this report is fixed.
 - **Four or five players and long play sessions** have not had proper testing yet.
 
 If something breaks, please say what you were doing. Back up your saves before you try it.
