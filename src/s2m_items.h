@@ -95,6 +95,8 @@ namespace s2m_items
         virtual bool natSpawnI(const s2x_is::IState& st, double x, double y, double z) = 0;
         virtual bool invReadable(Obj o) = 0;
         virtual bool count(Obj pawn, const std::string& sid, long long& out) = 0;
+        // Items in the pawn's gear slots (count() leaves them out): sid -> how many slots hold it.
+        virtual bool wornCounts(Obj, Counts& out) { out.clear(); return false; }
         virtual std::optional<long long> guid(Obj pawn) = 0;
         virtual bool money(Obj pawn, long long& out) = 0;
         virtual bool guidHex(Obj o, std::string& out) = 0;

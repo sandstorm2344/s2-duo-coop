@@ -135,6 +135,14 @@ std::vector<s2x_is::Inst> dNew(Obj pw, const DClaim& C, bool& ok)
 
 bool dFar(Obj o, V3& q) { return E().loc(o, q) && std::fabs(q.x) + std::fabs(q.y) > 1000; }
 double dDist(const V3& a, const V3& b) { return std::sqrt(sq(a.x - b.x) + sq(a.y - b.y) + sq(a.z - b.z)); }
+// NOLA issue #118: count() leaves out the gear slots, so an item dragged from a slot onto the ground lowered no count
+// and the drop was never seen. Drop detection counts bag + slots (equipping or unequipping keeps the sum).
+Counts dWorn(Obj pw)
+{
+    Counts w;
+    if (F("idropworn", 1) == 1) E().wornCounts(pw, w);
+    return w;
+}
 bool dCount(Obj pw, const std::string& sid, long long& n)
 {
     n = 0;
@@ -292,7 +300,9 @@ void dropScan(Obj pw, double now)
         if (now - D.baseAt >= F("idropbase", 1.5))
         {
             D.baseAt = now;
-            for (auto& kv : countAll(pw))
+            Counts all = countAll(pw);
+            for (auto& kv : dWorn(pw)) all[kv.first] += kv.second;
+            for (auto& kv : all)
             {
                 long long& b = D.base[kv.first];
                 if (kv.second > b) b = kv.second;
@@ -354,6 +364,7 @@ void dropScan(Obj pw, double now)
         long long dec, cur;
     };
     std::vector<Pick> picks;
+    const Counts worn = dWorn(pw);
     for (size_t i = 0; i < cds.size(); ++i)
     {
         auto& tab = cds[i].art ? D.c2s : D.m2s;
@@ -367,6 +378,7 @@ void dropScan(Obj pw, double now)
                 if (qs(s)) continue;
                 long long cur = 0;
                 if (!dCount(pw, s, cur)) continue;
+                cur += g0(worn, s);
                 long long dec = g0(D.base, s) - cur;
                 if (dec > best.dec) best = Pick{i, s, dec, cur};
             }
