@@ -557,6 +557,7 @@ stpfit	i	0
 stpkill	i	1
 stpfloor	i	0
 stpfring	i	150
+stpfui	i	30
 stpfwait	i	40
 strigmargin	i	150
 strignear	i	40000

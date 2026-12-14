@@ -3,6 +3,7 @@
 #include "s2m_damage.h"
 #include "s2m_lock.h"
 #include "s2m_dlgview.h"
+#include "s2m_text.h"
 #include "s2m_bodies.h"
 
 #include <cmath>
@@ -249,6 +250,18 @@ class XEnv : public s2t::Env
     }
     bool dialogValid() override { return dlg_.valid(); }
     bool dialogVisible() override { return dlg_ && s2m_dlgview::shown(x0::call_b(dlg_, L"IsInViewport", false), x0::call_b(dlg_, L"IsVisible", false)); }
+    bool uiBusy(std::string& what) override
+    {
+        what.clear();
+        x0::Ref w = x0::first_of(L"InventoryNew");
+        if (w && x0::call_b(w, L"IsVisible", false))
+        {
+            what = "inventory/stash window";
+            return true;
+        }
+        return false;
+    }
+    void uiWaitNote() override { x0::ui_msg("tpfui", nola_text::tx(nola_text::T::tp_ui), 8); }
 
     s2t::TraceHit trace(double ax, double ay, double az, double bx, double by, double bz) override
     {

@@ -69,6 +69,9 @@ struct Env {
     virtual void dialogRescan() = 0;
     virtual bool dialogValid() = 0;
     virtual bool dialogVisible() = 0;
+    // The local player has the inventory / stash window open (a teleport now leaves the stash pose stuck, NOLA issue #99).
+    virtual bool uiBusy(std::string& what) { what.clear(); return false; }
+    virtual void uiWaitNote() {}
     virtual TraceHit trace(double ax, double ay, double az, double bx, double by, double bz) = 0;
     virtual ActorRef spawnStreamingSource(double x, double y, double z) = 0;
     virtual int streamReady(double x, double y, double z, double radius) = 0;
@@ -181,6 +184,8 @@ struct TpfJob {
     double tx = 0, ty = 0, tz = 0;
     int falls = 0;
     bool aside = false;
+    int uiw = 0;
+    bool uiDone = false;
 };
 
 struct Tpf {

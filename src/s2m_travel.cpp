@@ -869,6 +869,19 @@ bool Travel::tpfLeash(double x, double y, double z) {
 
 void Travel::tpfStep(TpfJob& J, double now) {
     if (J.stage == "wait") {
+        // NOLA issue #99: a joiner pulled along while the stash was open stayed in the stash pose after the teleport.
+        // Wait (tpfui s at most) until the inventory / stash window is closed.
+        std::string ui;
+        if (!J.uiDone && fl("tpfui", 30) > 0 && env_->uiBusy(ui)) {
+            if (J.uiw == 0) {
+                log(fmt("NOLA tpfloor: %s: %s open here -> the teleport waits until it is closed (up to %.0f s, tpfui)", J.why.c_str(), ui.c_str(), fl("tpfui", 30)));
+                env_->uiWaitNote();
+            }
+            J.uiw += 1;
+            if (J.uiw <= static_cast<int>(fl("tpfui", 30))) return;
+            log(fmt("NOLA tpfloor: %s: still open after %d s: teleport anyway", J.why.c_str(), J.uiw - 1));
+            J.uiDone = true;
+        }
         J.w += 1;
         Remote r;
         if (env_->remoteIn("tpfloor", r) && now - r.recv < 2 && (r.x - J.x) * (r.x - J.x) + (r.y - J.y) * (r.y - J.y) < 1e8) {
