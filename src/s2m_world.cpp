@@ -165,6 +165,26 @@ void put_out(std::vector<V>& v, const std::string& key, V&& e)
     v.push_back(std::move(e));
 }
 
+// World change on this PC (a load), detected like dobj: the gate key (local pawn address|name) or the level name
+// changed. The first sight only records the keys; true only when a key already known changed.
+bool world_changed(Env& env, std::optional<std::string>& wk, std::optional<std::string>& lvl)
+{
+    bool chg = false;
+    std::string k, l;
+    bool open = true;
+    if (env.gate(k, open) && (!wk || *wk != k))
+    {
+        if (wk) chg = true;
+        wk = k;
+    }
+    if (env.level_name(l) && (!lvl || *lvl != l))
+    {
+        if (lvl) chg = true;
+        lvl = l;
+    }
+    return chg;
+}
+
 const char* kLeverPrefix = "BP_Lever";
 const char* kHatchEvent = "BndEvt__BP_BunkerHatch_Valve_SingleClick_K2Node_ComponentBoundEvent_4_InteractSignature__DelegateSignature";
 
@@ -598,6 +618,30 @@ void World::door_tick()
     bool host = env_.is_host();
     if (env_.flag("doorre", 0) == 1)
     {
+        // World change on this PC (also the host's own loads, which the N tag below never shows): drop applied/pending/
+        // outgoing state and mark the seen doors stale, so a session resend never pushes pre-load open/locked states and
+        // stale applied entries do not swallow the peer's real updates. y0 baselines are kept (same map, same doors).
+        if (world_changed(env_, D.wk, D.lvl))
+        {
+            bool any = !D.seen.empty() || !D.applied.empty() || !D.pend.empty() || !D.out.empty() || !D.lseen.empty() ||
+                       !D.lapp.empty() || !D.lpend.empty() || !D.lout.empty();
+            for (auto& [k, e] : D.seen)
+            {
+                e.stale = true;
+                e.chg = false;
+            }
+            D.applied.clear();
+            D.pend.clear();
+            D.out.clear();
+            D.lseen.clear();
+            D.lapp.clear();
+            D.lpend.clear();
+            D.lans.clear();
+            D.lout.clear();
+            D.near.clear();
+            D.list_at = 0;
+            if (any) env_.log("NOLA door: mundo novo (load): estados de porta zerados");
+        }
         if (host)
         {
             std::string nl;
@@ -632,7 +676,7 @@ void World::door_tick()
             {
                 int c = 0;
                 for (auto& [k, e] : D.seen)
-                    if (e.open || e.chg)
+                    if (!e.stale && (e.open || e.chg))
                     {
                         put_out(D.out, k, OutEnt{k, e.open, now});
                         ++c;
@@ -721,7 +765,7 @@ void World::door_tick()
             bool has_y0 = door_leaf_yaw(hit, y0);
             bool ok = env_.call(hit, st == "1" ? "ForceOpenDoor" : "ForceCloseDoor", {});
             auto s0 = D.seen.find(lk);
-            if (s0 != D.seen.end()) { s0->second.open = (st == "1"); s0->second.chg = true; }
+            if (s0 != D.seen.end()) { s0->second.open = (st == "1"); s0->second.chg = true; s0->second.stale = false; }
             else if (has_y0) { DoorSeen ns; ns.y0 = y0; ns.open = (st == "1"); ns.chg = true; D.seen[lk] = ns; }
             env_.log(fmt("NOLA door: %s -> %s ok=%s %s", k.c_str(), st == "1" ? "ForceOpenDoor" : "ForceCloseDoor", tf(ok), ok ? "" : "erro"));
         }
@@ -789,6 +833,13 @@ void World::door_leaf(const Ref& o, const std::string& k, double now)
         return;
     }
     DoorSeen& s = sit->second;
+    if (s.stale)
+    {
+        // first read after a world change: take the loaded state as the new baseline, report nothing
+        s.stale = false;
+        s.open = std::fabs(ang_diff(y, s.y0)) > env_.flag("doorang", 20);
+        return;
+    }
     bool open = std::fabs(ang_diff(y, s.y0)) > env_.flag("doorang", 20);
     if (open != s.open)
     {
@@ -1805,6 +1856,8 @@ void World::ien_scan(double now, const Vec3& lpos)
         bool br = false;
         bool has_br = env_.prop_bool(o, "bBroken", br);
         auto bs = I.bseen.find(k);
+        // broken -> intact seen here (world restored, e.g. a load): re-arm, so the next break is reported and accepted again
+        if (has_br && !br && bs != I.bseen.end() && bs->second) I.brk.erase(k);
         if (has_br && br && bs != I.bseen.end() && !bs->second && !(I.brk.count(k) && I.brk[k]))
         {
             I.brk[k] = true;
@@ -1873,6 +1926,24 @@ void World::ien_tick()
     if (!env_.local_pawn(lpos, pid)) return;
     double now = env_.now();
     Ien& I = ien_;
+    // World change on this PC (a load): forget pre-load toggles and breaks, so a re-break is reported/applied again and
+    // the host's session resend does not push breaks of objects the load restored.
+    if (world_changed(env_, I.wk, I.lvl))
+    {
+        bool any = !I.brk.empty() || !I.bseen.empty() || !I.bpend.empty() || !I.bout.empty() || !I.out.empty() || !I.seen.empty() ||
+                   !I.app.empty() || !I.pm.empty();
+        I.brk.clear();
+        I.bseen.clear();
+        I.bpend.clear();
+        I.bout.clear();
+        I.out.clear();
+        I.seen.clear();
+        I.app.clear();
+        I.pm.clear();
+        I.qmiss.clear();
+        I.list_at = 0;
+        if (any) env_.log("NOLA ien: mundo novo (load): estados zerados");
+    }
     if (env_.is_host() && lock_on())
     {
         int sn = mc_on() ? sessions_all() : env_.peer_sessions();
