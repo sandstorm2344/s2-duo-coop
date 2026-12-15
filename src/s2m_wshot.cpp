@@ -1241,12 +1241,15 @@ namespace s2m_wshot
                 std::string part;
                 if (!(host ? x0::rpart("WS", part, v) : x0::rpart("WS", part)) || part.empty()) continue;
                 // tick_fast calls this every frame: there, parse only when the WS text from that view changed. The 10 Hz path
-                // keeps the old behaviour (after 2 s of the same text it replays it as a sender restart).
-                if (skipSame && part == W.wsLast[v]) continue;
+                // parses every tick, but the sender-restart rule below applies only to NEW text: rpart keeps returning the last
+                // snapshot while the partner is stalled, and re-reading that frozen text is not a restart (it replayed ghost shots
+                // and restarted voice lines every ~2 s).
+                const bool same = part == W.wsLast[v];
+                if (skipSame && same) continue;
                 W.wsLast[v] = part;
                 for (auto& e : ws_parse(part))
                 {
-                    if (e.sq <= W.last[v] && now - W.rxAt[v] > 2) W.last[v] = e.sq - 1;
+                    if (!same && e.sq <= W.last[v] && now - W.rxAt[v] > 2) W.last[v] = e.sq - 1;   // a restart arrives as new text with lower seqs
                     if (e.sq <= W.last[v]) continue;
                     W.last[v] = e.sq;
                     W.rxAt[v] = now;

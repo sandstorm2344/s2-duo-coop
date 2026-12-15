@@ -7541,7 +7541,7 @@ namespace
         auto visible = [&](UObject* a) -> void
         {
             if (host_hid(e)) { take(e, a, 1, now, me, pup, tgt); vis_log(e, "visible local body adopted hidden: the NPC is hidden on the host"); return; }
-            bool vendHere = C.natvend && (K.vend.count(a) > 0 || (C.natpidchk && id_same_local(e, a)));  // the same NPC SID = the vendor itself
+            bool vendHere = C.natvend && (K.vend.count(a) > 0 || (hv && C.natpidchk && id_same_local(e, a)));  // on a vendor row the same NPC SID = the vendor itself (non-vendor rows keep b169 full control, how 4)
             if (hv && vendHere) { take(e, a, 3, now, me, pup, tgt); return; }
             if (!hv && C.natkept == 1) { take(e, a, 3, now, me, pup, tgt); ++K.keptSoft; return; }
             if (!hv && C.natkept >= 2)
@@ -9054,11 +9054,11 @@ namespace
                 else { K.vend.clear(); K.vendRows = 0; }
             }
             int nd = 0;
-            for (auto& [k, e] : K.E) nd += e.lostDead;
+            for (auto& [k, e] : K.E) nd += (e.lostDead && cli_lost(e.h, now)) ? 1 : 0;  // only corpses the host still does not list
             while (nd > std::max(0, C.natcorpsemax))
             {
                 auto old = K.E.end();
-                for (auto j = K.E.begin(); j != K.E.end(); ++j) if (j->second.lostDead && (old == K.E.end() || j->second.killAt < old->second.killAt)) old = j;
+                for (auto j = K.E.begin(); j != K.E.end(); ++j) if (j->second.lostDead && cli_lost(j->second.h, now) && (old == K.E.end() || j->second.killAt < old->second.killAt)) old = j;
                 if (old == K.E.end()) break;
                 release(old->second, "corpos guardados > natcorpsemax", now);
                 K.E.erase(old); --nd; ++K.corpseCap;
@@ -9103,6 +9103,7 @@ namespace
                 it = K.E.erase(it);
                 continue;
             }
+            else if (e.lostDead) e.lostDead = false;  // the host lists this corpse again: it no longer counts toward natcorpsemax
             if (e.st == KEPT) { if (now - e.keptChk > 5) { e.st = NONE; try_body(e, it->first, now, busy, me, pup, tgt); } ++it; continue; }
             if (e.st == LIVE || e.st == DEAD)
             {

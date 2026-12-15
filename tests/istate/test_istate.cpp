@@ -86,6 +86,16 @@ int main()
     std::vector<IState> bd;
     check(decList(be, bd) && !bd.empty() && bd.size() < 40, "bounded list still decodes");
 
+    IState huge = mk("GunAK74_ST", 0.5f);
+    for (int i = 0; i < 40; ++i) huge.upg.push_back("Upg_Long_Upgrade_Name_" + std::to_string(i));
+    IState sa = mk("GunPM_HG", 0.7f), sb = mk("GunAKU_SMG", 0.2f);
+    check(encSid(huge).size() > kMaxText, "test entry alone is over kMaxText");
+    std::string he = encList({huge, sa, sb});
+    std::vector<IState> hd;
+    check(he.size() <= kMaxText && decList(he, hd) && hd.size() == 2 && same(hd[0], sa) && same(hd[1], sb), "an entry too long to fit is skipped, the later ones still go out");
+    std::string me = encList({sa, huge, sb});
+    check(decList(me, hd) && hd.size() == 2 && same(hd[0], sa) && same(hd[1], sb), "a too-long entry in the middle does not drop the ones after it");
+
     IState bad;
     check(!dec("d123", bad), "short durability rejected");
     check(!dec("r17", bad), "ammo without type separator rejected");

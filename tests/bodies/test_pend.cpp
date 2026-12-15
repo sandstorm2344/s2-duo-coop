@@ -24,6 +24,11 @@ int main()
     check(lg::pend_hit(false, true, 100000, 90000, 1e9, 3000, 0, 5000), "puppet adoption may take a body that existed before");
     check(!lg::pend_hit(false, false, 5000, 90000, 1e9, 0, 0, 5000), "a target hp is not a puppet");
     check(!lg::pend_hit(false, false, 100000, 90000, 1e9, 5000, 0, 5000), "puppet outside pupadoptr");
+    check(!lg::pend_stale(true, 10.0, 10.0 + 65 - 0.1, 65), "pending request inside its window is kept");
+    check(lg::pend_stale(true, 10.0, 10.0 + 65, 65), "pending request at its window expires");
+    check(lg::pend_stale(true, 10.0, 600, 65), "pending request long past its window (partner stayed far) expires");
+    check(!lg::pend_stale(false, 10.0, 600, 65), "no pending request: nothing to expire");
+    check(!lg::pend_stale(true, std::nullopt, 600, 65), "pending request with no ask time is not expired");
     std::printf(fails ? "pend: %d FAIL\n" : "pend: all ok\n", fails);
     return fails ? 1 : 0;
 }

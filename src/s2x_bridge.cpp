@@ -959,6 +959,9 @@ namespace x0::in
             Snap s;
             parse_snap(text, s);
             if (!s.ok || !s.has_pos || s.t < 0) continue;
+            // t is the sender's own clock (time since its DLL loaded): a restarted or new partner starts low again, so its
+            // samples would all be dropped as older than the old history. hist_n keeps counting (ns_feed compares it).
+            if (!s.sid.empty() && s.sid != w.hist_sid) { w.hist.clear(); w.hist_sid = s.sid; }
             if (!w.hist.empty() && s.t <= w.hist.back().t) continue;
             PosRec r;
             r.n = ++w.hist_n;
@@ -1190,6 +1193,8 @@ namespace x0
         {
             w.peer.on_local_end(t);
             w.mb_last.clear();
+            w.hist.clear();
+            w.hist_sid.clear();
         }
         B.ros = Roster{};
         B.sid.clear();

@@ -746,6 +746,20 @@ namespace
         B.findAt = 0;
     }
 
+    // pup_spawn expires its own request after pupwin/20 s, but only while it is called: far mode, a snapshot older than 5 s or a
+    // parked target stop calling it, and the stale request then kept spawn_pending()/adopt_pending() true (loot bodies, orphan
+    // sweep and natnpc paused) for as long as that lasted
+    void pend_expire(Body& B, double now, double win, const char* tag)
+    {
+        if (!lg::pend_stale(B.spawnAt.has_value(), B.askedAt, now, win)) return;
+        B.spawnAt.reset();
+        B.adoptOnly = false;
+        B.hasBefore = false;
+        B.before.clear();
+        B.retryAt = now + 10;
+        LOG(std::string("NOLA ") + tag + ": pedido de spawn expirou sem pup_spawn (longe / sem snapshot / estacionado)");
+    }
+
     int quests_pending()
     {
         x0::Ref m = x0::first_of(L"ScenarioManager");
@@ -4860,6 +4874,12 @@ namespace
             CvScope cv(v);
             Pl& p = V();
             if ((v > 0 || multi()) && view_check()) continue;
+            {
+                // same windows as pup_spawn's own expiry + 5 s, so that one still wins on the normal path
+                double now = x0::now();
+                pend_expire(p.pup, now, (FL("pupadopt", 1) == 1 ? FL("pupwin", 60) : 20) + 5, "puppet");
+                pend_expire(p.tgt, now, 20 + 5, "target");
+            }
             if (owns_avatar() && FL("coretarget", 0) == 1 && gateOk) tgt_tick();
             if (owns_avatar())
             {
