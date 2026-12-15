@@ -348,7 +348,7 @@ namespace s2m_items
         {
             Obj widget = 0, winAlt = 0;
             std::optional<std::string> mine, denied, psid;
-            std::optional<Counts> psnap;
+            std::optional<Counts> psnap, pworn;
             bool psnapInf = false;
             long long denies = 0, grants = 0;
             std::optional<Counts> cfirst, clast, plast, cbase;
@@ -373,7 +373,8 @@ namespace s2m_items
             std::string id;
             Counts snap;
             std::optional<std::string> guid;
-            std::optional<Counts> box;
+            std::optional<Counts> box, worn;
+            Counts gone;
         };
         struct SsHold
         {
@@ -1459,6 +1460,39 @@ namespace s2m_items
             long long mm = 0;
             if (VAL(pw) && E().money(pw, mm)) m = mm;
             return t;
+        }
+        bool isSid(const std::string& s);
+        // Session diffs (container ptake/cdeposit, stash ledger) count bag + gear slots: count() leaves the slots out, so an
+        // equip or unequip looked like a deposit or a take, and a slot -> box move was never seen. nullopt: flag off or read failed.
+        std::optional<Counts> wornSnap(Obj pw)
+        {
+            Counts w;
+            if (F("invworn", 1) != 1 || !VAL(pw) || !E().invReadable(pw) || !E().wornCounts(pw, w)) return std::nullopt;
+            Counts r;
+            for (auto& kv : w)
+                if (kv.second > 0 && isSid(kv.first)) r[kv.first] = kv.second;
+            return r;
+        }
+        Counts invPlusWorn(Counts t, const std::optional<Counts>& w)
+        {
+            if (w)
+                for (auto& kv : *w) t[kv.first] += kv.second;
+            return t;
+        }
+        // The same slot source as at the session start (worn0): no slots then, none now; a slot read that fails now reuses
+        // worn0, so a failed read never looks like every worn item moving.
+        Counts invSnapS(Obj pw, long long& m, const std::optional<Counts>& worn0, bool* stale = nullptr)
+        {
+            Counts t = invSnapI(pw, m);
+            if (stale) *stale = false;
+            if (!worn0) return t;
+            std::optional<Counts> w = wornSnap(pw);
+            if (!w)
+            {
+                w = worn0;
+                if (stale) *stale = true;
+            }
+            return invPlusWorn(t, w);
         }
 
         void takenLoad()
@@ -3259,7 +3293,7 @@ namespace s2m_items
             Obj pw = E().pawn();
             if (!VAL(pw)) return r;
             long long m = 0;
-            Counts now = invSnapI(pw, m);
+            Counts now = invSnapS(pw, m, K.pworn);
             for (auto& kv : now)
             {
                 long long d = kv.second - g0(*K.psnap, kv.first);
@@ -3276,7 +3310,7 @@ namespace s2m_items
             Obj pw = E().pawn();
             if (!VAL(pw)) return r;
             long long m = 0;
-            Counts now = invSnapI(pw, m);
+            Counts now = invSnapS(pw, m, K.pworn);
             for (auto& kv : *K.psnap)
             {
                 long long d = kv.second - g0(now, kv.first);
@@ -4148,12 +4182,14 @@ namespace s2m_items
                     if (K.psid && lsThrowOn() && !S().ls.hold.count(*K.psid)) lsThrowKeep(*K.psid);
                     K.psid = contKey(*id);
                     K.psnap.reset();
+                    K.pworn.reset();
                     K.psnapInf = false;
                     depReset(K);
                     if (K.psid)
                     {
                         long long m;
-                        K.psnap = invSnapI(pw, m);
+                        K.pworn = wornSnap(pw);
+                        K.psnap = invPlusWorn(invSnapI(pw, m), K.pworn);
                         if (isOn())
                         {
                             bool ok = false;
@@ -4202,7 +4238,9 @@ namespace s2m_items
                             else if (!S().ls.hold.count(*K.psid)) lsThrowKeep(*K.psid);
                         }
                         long long m;
-                        Counts after = invSnapI(pw, m);
+                        bool wstale = false;
+                        Counts after = invSnapS(pw, m, K.pworn, &wstale);
+                        if (wstale) LOG("NOLA ptake: recipiente " + *K.psid + ": equipados ilegiveis no fechamento, uso os da abertura");
                         std::string items = invDeltaK(K, after);
                         std::vector<s2x_is::IState> igain, ilost;
                         if (isOn() && K.pinst)
@@ -4251,6 +4289,7 @@ namespace s2m_items
                         }
                         K.psid.reset();
                         K.psnap.reset();
+                        K.pworn.reset();
                         K.psnapInf = false;
                         depReset(K);
                     }
@@ -4484,7 +4523,8 @@ namespace s2m_items
                 long long m;
                 SsOpen o;
                 o.id = *mine;
-                o.snap = invSnapI(pw, m);
+                o.worn = wornSnap(pw);
+                o.snap = invPlusWorn(invSnapI(pw, m), o.worn);
                 Obj ia = interacted(pw);
                 std::string g;
                 if (ia && E().guidHex(ia, g)) o.guid = g;
@@ -4520,12 +4560,15 @@ namespace s2m_items
             else if (Sx.open && (!mine || *mine != Sx.open->id))
             {
                 long long m;
-                Counts after = invSnapI(pw, m);
+                bool wstale = false;
+                Counts after = invSnapS(pw, m, Sx.open->worn, &wstale);
+                if (wstale) LOG("NOLA stash: equipados ilegiveis no fechamento, uso os da abertura");
                 Counts toss;
+                Counts nowBox;
+                bool got = false;
                 if (real && !Sx.realBad)
                 {
-                    Counts nowBox;
-                    bool got = E().natStash(nowBox);
+                    got = E().natStash(nowBox);
                     if (got && Sx.boxHold)
                     {
                         ssThrowApply(Sx, Sx.boxHold->base, Sx.boxHold->took, nowBox, now);
@@ -4537,7 +4580,9 @@ namespace s2m_items
                         {
                             if (qs(kv.first) || !isSid(kv.first)) continue;
                             long long gain = std::max<long long>(0, g0(after, kv.first) - g0(Sx.open->snap, kv.first));
-                            long long n = kv.second - g0(nowBox, kv.first) - gain;
+                            // Items the other player's '-' ops took from my box while it was open already left
+                            // through those ops: don't report them as my takes again.
+                            long long n = kv.second - g0(nowBox, kv.first) - gain - g0(Sx.open->gone, kv.first);
                             if (n > 0) toss[kv.first] = n;
                         }
                     }
@@ -4555,7 +4600,7 @@ namespace s2m_items
                 }
                 std::vector<std::string> ops;
                 long long ghost = 0;
-                std::vector<std::string> extra;
+                std::vector<std::string> extra, away;
                 for (auto& sid : sids())
                 {
                     long long d = g0(after, sid) - g0(Sx.open->snap, sid);
@@ -4573,7 +4618,22 @@ namespace s2m_items
                             }
                             if (d > 0) ops.push_back("-" + sid + "x" + lld(d));
                         }
-                        else if (d < 0) ops.push_back("+" + sid + "x" + lld(-d));
+                        else if (d < 0)
+                        {
+                            // a deposit is what the real box gained (plus what the other player's ops took out of it meanwhile):
+                            // an item dropped on the ground or used while the box was open left the inventory without entering the box
+                            long long dep = -d;
+                            if (got && Sx.open->box)
+                            {
+                                long long up = std::max<long long>(0, g0(nowBox, sid) - g0(*Sx.open->box, sid) + g0(Sx.open->gone, sid));
+                                if (dep > up)
+                                {
+                                    away.push_back(sid + "x" + lld(dep - up));
+                                    dep = up;
+                                }
+                            }
+                            if (dep > 0) ops.push_back("+" + sid + "x" + lld(dep));
+                        }
                         continue;
                     }
                     if (d != 0 && FON("ssbox")) boxAdd(sid, -d);
@@ -4602,6 +4662,7 @@ namespace s2m_items
                 }
                 LOG(sf("NOLA stash: caixa fechada: %s%s", ops.empty() ? "nada mudou" : join(ops, " ").c_str(), ghost > 0 ? (" | " + lld(ghost) + " itens fantasma tirados de mim").c_str() : ""));
                 if (!extra.empty()) LOG("NOLA stash: tirados da caixa e fora do livro, ficam com o jogador: " + join(extra, " "));
+                if (!away.empty()) LOG("NOLA stash: sairam do inventario sem entrar na caixa (chao, uso), fora do livro: " + join(away, " "));
             }
             if (now - Sx.pruneAt.value_or(-10) >= 1)
             {
@@ -4721,7 +4782,12 @@ namespace s2m_items
                         if (!rdTried) { rdTried = true; rd = !Sx.realBad && E().natStash(R); }
                         long long phys = rd ? std::min<long long>(it.n, g0(R, it.sid)) : it.n;
                         long long done = 0;
-                        if (rd && phys > 0 && E().natStashRm(it.sid, phys, done)) { R[it.sid] = g0(R, it.sid) - done; rmN += done; }
+                        if (rd && phys > 0 && E().natStashRm(it.sid, phys, done))
+                        {
+                            R[it.sid] = g0(R, it.sid) - done;
+                            rmN += done;
+                            if (Sx.open) Sx.open->gone[it.sid] += done;
+                        }
                         if (phys > done) { debtAdd(Sx, it.sid, phys - done); owe += phys - done; }
                         if (rd && it.n > phys)
                         {
