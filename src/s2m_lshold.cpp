@@ -78,6 +78,8 @@ namespace
     bool g_joined = false;
     std::atomic<bool> g_modLoad{false};
     std::atomic<int> g_selfN{0};
+    // Mirrors g_h.on for s2m_save (wpkg must not touch sx_want.txt / sx_in.pkg while a load is held here).
+    std::atomic<bool> g_holding{false};
     int g_lbSeen = 0;
     std::string g_sess;
     int g_n = 0;
@@ -200,6 +202,7 @@ namespace
         Del* d = reinterpret_cast<Del*>(obj + 8);
         double held = x0::now() - g_h.t0;
         g_h.on = false;
+        g_holding = false;
         g_h.del = Del{};
         g_h.raw = Arr{};
         x0::logf("NOLA lshold: load #%d released after %.1f s (%s, %d B raw)", g_n, held, how, a.num);
@@ -390,6 +393,7 @@ namespace
         ++g_n;
         g_h = Hold{};
         g_h.on = true;
+        g_holding = true;
         g_h.del = *del;
         del->data = nullptr;
         del->size = 0;
@@ -454,3 +458,6 @@ extern "C" void s2m_lsh_mod_load() { g_modLoad = true; }
 
 // Save loads the player started while in the host's session (s2m_save's n7guard restores the character after them).
 extern "C" int s2m_lsh_self_loads() { return g_selfN.load(); }
+
+// A save load is held in the loading screen: the hold owns the save transfer channel (sx_want.txt, sx_in.pkg) until it is released.
+extern "C" bool s2m_lsh_holding() { return g_holding.load(); }

@@ -1,0 +1,36 @@
+role client
+flag csave 1
+flag n7 1
+flag n7sv 1
+flag n7eq 0
+flag qsync 1
+flag qrollback 1
+flag joinport 0
+flag kit 0
+flag sxjoin 1
+flag wpkg 1
+flag wsplice 1
+t 1
+pawn 1000
+money 500
+inv A012A 30
+peer up 1 1
+file B/client_applied.txt #S2CA 1 c6ad219ea28b4\nW\tc6ad219ea28b4\n3\tJ,q1,n1,go,s1\n
+file saved/STEAM/SaveGames/Data/11111111111111111111111111111111.sav AAAAAAAAAAAAAAAAAAAAAAAA-one
+file saved/STEAM/SaveGames/Data/22222222222222222222222222222222.sav BBBBBBBBBBBBBBBBBBBBBBBB-two
+part B 5,3,c6ad219ea28b4,0,0,3,abc
+tick
+# save/F2: the joiner's load is held in the loading screen (lshold) and waits on sx_want.txt / sx_in.pkg for its own world
+# request. A host save seen meanwhile must not write sx_want.txt (that deletes sx_in.pkg and switches the relay away).
+lshhold 1
+t 3
+part B 5,3,c6ad219ea28b4,0,1,3,abc
+tick
+ticks 4 1
+lshhold 0
+tick
+# The hold starts while the world package request is out (lshold overwrote the want): ask again once it has released.
+lshhold 1
+ticks 3 1
+lshhold 0
+tick

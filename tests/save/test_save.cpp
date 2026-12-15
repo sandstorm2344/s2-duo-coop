@@ -106,6 +106,8 @@ struct World : Env
     // n7guard: player-started loads (-1: not tracked, the guard stays off) and the pawn's gear slots. Worn items are not in
     // inv (itemCount reads 0 for them, as in the game) and equip only takes an item from the backpack.
     int selfN = -1;
+    // The joiner's load-screen hold (s2m_lshold) owns the save transfer channel (lshhold 1).
+    bool holding = false;
     bool wornOk = false;
     std::map<int, std::string> wornSlots;
     std::set<std::string> failBin;
@@ -305,6 +307,7 @@ struct World : Env
         return loadN;
     }
     int selfLoads() override { return selfN; }
+    bool lshHolding() override { return holding; }
     bool worn(Id, std::string& o) override
     {
         o.clear();
@@ -481,6 +484,7 @@ int main(int argc, char** argv)
         else if (c == "hsv") { logf << "OUT HSV=" << n7HS() << "\n"; }
         else if (c == "follow") n7Follow();
         else if (c == "selfloads") is >> w.selfN;
+        else if (c == "lshhold") { int v; is >> v; w.holding = v != 0; }
         else if (c == "worn") { int s; std::string sid; is >> s >> sid; w.wornOk = true; if (sid == "-") w.wornSlots.erase(s); else w.wornSlots[s] = sid; }
         else if (c == "wornclear") w.wornSlots.clear();
         else if (c == "failbin") { std::string n; is >> n; w.failBin.insert(n); }

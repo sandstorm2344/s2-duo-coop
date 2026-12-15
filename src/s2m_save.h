@@ -173,6 +173,8 @@ namespace s2m_save
         // Save loads the player started while in the host's session (quickload, load menu); the mod's own loads do not count.
         // -1: not tracked here (n7guard stays off).
         virtual int selfLoads() { return -1; }
+        // The joiner's load-screen hold (s2m_lshold) is waiting on the save transfer channel: wpkg leaves sx_want.txt and sx_in.pkg alone.
+        virtual bool lshHolding() { return false; }
 
         virtual bool part(const char* tag, std::string& out) = 0;
         virtual int peerState() = 0;

@@ -1,0 +1,43 @@
+CMD role client
+CMD flag csave 1
+CMD flag n7 1
+CMD flag n7sv 1
+CMD flag n7eq 0
+CMD flag qsync 1
+CMD flag qrollback 1
+CMD flag joinport 0
+CMD flag kit 0
+CMD flag sxjoin 1
+CMD flag wpkg 1
+CMD flag wsplice 1
+CMD t 1
+CMD pawn 1000
+CMD money 500
+CMD inv A012A 30
+CMD peer up 1 1
+CMD file B/client_applied.txt #S2CA 1 c6ad219ea28b4\nW\tc6ad219ea28b4\n3\tJ,q1,n1,go,s1\n
+CMD file saved/STEAM/SaveGames/Data/11111111111111111111111111111111.sav AAAAAAAAAAAAAAAAAAAAAAAA-one
+CMD file saved/STEAM/SaveGames/Data/22222222222222222222222222222222.sav BBBBBBBBBBBBBBBBBBBBBBBB-two
+CMD part B 5,3,c6ad219ea28b4,0,0,3,abc
+CMD tick
+LOG NOLA csave: save do cliente carregado; 3 eventos do host ja estao nele (client_applied.txt)
+LOG NOLA n7: host na sessao 1: cargas=0 saves=0 kh=3 geracao=5 pasta_de_saves=propria
+LOG NOLA n7boot: o save carregado do cliente casa com o do host (campanha c6ad219ea28b4, 3 passos, host 3)
+CMD lshhold 1
+CMD t 3
+CMD part B 5,3,c6ad219ea28b4,0,1,3,abc
+CMD tick
+LOG NOLA csave1: host salvou (#1, kh=3, campanha c6ad219ea28b4): o cliente salva agora
+LOG NOLA wpkg: world package of host save #1 waits for the load-screen hold to end (it owns sx_want.txt)
+CMD ticks 4 1
+CMD lshhold 0
+CMD tick
+STUB sxWant REQ1
+LOG NOLA wpkg: asking the host for the world package of its save #1 (kh=3, campaign c6ad219ea28b4, request REQ1)
+CMD lshhold 1
+CMD ticks 3 1
+LOG NOLA wpkg: world package of host save #1 waits for the load-screen hold to end (it owns sx_want.txt); asked again after it
+CMD lshhold 0
+CMD tick
+STUB sxWant REQ1
+LOG NOLA wpkg: asking the host for the world package of its save #1 (kh=3, campaign c6ad219ea28b4, request REQ1)
