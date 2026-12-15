@@ -565,7 +565,11 @@ std::string Travel::unstuck() {
         tpfEnd("unstuck");
         add("teleport=cancelled");
     }
-    if (cineRestore("unstuck key")) add("freeze=released");
+    if (cineRestore("unstuck key")) {
+        add("freeze=released");
+        // keep it off for the rest of this host scene: cineFreeze would rebuild it on the next tick while #V says on
+        if (cv_.rc || env_->now() < cv_.hideUntil) cv_.fzBlock = true;
+    }
     if (env_->pawnValid()) {
         std::string pose;
         env_->unstuckPose(pose);
@@ -601,7 +605,7 @@ void Travel::cineFreeze() {
     else if (!env_->peerUp()) why = "outro lado em silencio";
     else if (!mqOk()) why = "fora da missao principal (mqpull)";
     else if (cv_.rc || now < cv_.hideUntil) want = true;
-    if (!cv_.rc) cv_.fzBlock = false;
+    if (!cv_.rc && now >= cv_.hideUntil) cv_.fzBlock = false;
     if (want && cv_.fzBlock) return;
     double cinemax = fl("cinemax", 180);
     if (want && cv_.fz && now - cv_.fz->at > cinemax) {

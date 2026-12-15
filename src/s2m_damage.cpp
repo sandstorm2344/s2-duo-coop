@@ -1086,7 +1086,7 @@ namespace s2m::damage
             bool cfg = false;
         } SC;
 
-        const double kScShot = 1.5, kScWait = 1.0;
+        const double kScShot = 1.5, kScWait = 1.0, kScSettle = 0.3;
 
         bool sc_host() { return F_shotclaim.i() == 1 && x0::is_host() && g_sv >= 0 && g_sv < x0::kMaxClients; }
 
@@ -2849,6 +2849,8 @@ namespace s2m::damage
                 }
             }
             else LF.hasNear = false;
+            // no teammate left to revive (BYE, or silent past peerleft) and no timer: nothing else ends the down state
+            if (why.empty() && !down_timed() && !peer_in()) why = "sem o outro jogador na sessao";
             if (why.empty() && down_timed() && now - LF.at >= F_downsecs.d())
             {
                 if (F_downdie.i() == 1) { bleed_out(pw, now); return; }
@@ -3646,6 +3648,10 @@ namespace s2m::damage
                     SC.byRay++;
                     return 1;
                 }
+            // the claim usually lands before its own @shots entry: it is queued up to 100 ms later on the guest and resolved
+            // only on 10 Hz frames here. Let that shot resolve first, so a ray hit is found in S.hit above and an unrelated
+            // older miss is not spent.
+            if (now - c.t < kScSettle) return 0;
             if (S.miss.empty())
             {
                 if (now - c.t < kScWait) return 0;
