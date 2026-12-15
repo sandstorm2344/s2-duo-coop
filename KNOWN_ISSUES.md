@@ -1,8 +1,8 @@
-# NOLA: Known issues
+# NOLA Sandstorm: Known issues
 
 [← Back to the overview](README.md)
 
-- **Game patch:** v1.6.1 needs the STALKER 2 patch Update 2.1 (Steam build 26123434). On older game builds use v1.2.0; on newer builds the co-op entries may be missing until NOLA is updated.
+- **Game patch:** v1.6.1 needs the STALKER 2 patch Update 2.1 (Steam build 26123434). On older game builds use v1.2.0; on newer builds the co-op entries may be missing until NOLA Sandstorm is updated.
 
 - **Items a joiner picked up after the host's last save** come back as fresh items without their upgrades when the host reloads.
 - **Weapon upgrades** carry over when items are put into a box or dropped (v1.1). A joiner's money and items are kept on rejoin (v1.3.0), but upgrades have not been verified after a join or reload.
@@ -12,7 +12,7 @@
 - **The host going silent** is not tested in game, so what a joiner sees then may not be right yet.
 - **Running enemies and mutants:** on a joiner's PC the legs now follow the body more often, but fast running can still slide a little, and dogs less well than humans.
 - **An extra body** of another player can sometimes be seen after a very long jump (a long teleport).
-- **Messages:** the NOLA message box borrows the game's tutorial box, so a game tutorial hint can replace a NOLA message.
+- **Messages:** the NOLA Sandstorm message box borrows the game's tutorial box, so a game tutorial hint can replace a NOLA Sandstorm message.
 - **Quitting the game while Steam is running** used to crash the game on exit (no data is lost). A fix has been included since v1.0 but has not been confirmed in game yet.
 - **Dead bodies:** a body that was already emptied before the host reloaded can become lootable again after the reload.
 - **Cover:** enemies in cover show the cover animation in most checks, but can stand up for a moment when they change cover.
@@ -27,6 +27,7 @@
 - **Mixed versions:** v1.6.0 and v1.6.1 cannot play together; every player must install v1.6.1.
 - **Vendors:** trades are local to each player (own money, own copy of the stock). Two players at one vendor at the same time has not been tested.
 - **Team marks:** the opt-out has not been tested in a live session yet.
+- **Escape from the Cage:** the joiner keeps their weapons when the host is disarmed (each player keeps their own gear in co-op). The black screen part of this report is fixed.
 - **Four or five players and long play sessions** have not had proper testing yet.
 
 If something breaks, please say what you were doing. Back up your saves before you try it.

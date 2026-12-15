@@ -69,6 +69,8 @@ namespace s2m_save
         std::optional<Id> apAddr;
         std::optional<std::string> apCid;
         std::optional<std::string> apW;
+        // Env::selfLoads() when the record was last read: a rise means this pawn comes from a load the player started.
+        int apSelf = 0;
         bool apFresh = false;
         bool csDirty = false;
         std::optional<Counts> csSnap;
@@ -168,6 +170,9 @@ namespace s2m_save
         virtual bool joinAutoSave(std::string& err) = 0;
         virtual bool loadLastSave(std::string& err) = 0;
         virtual int loadBegins(std::string& guid) = 0;
+        // Save loads the player started while in the host's session (quickload, load menu); the mod's own loads do not count.
+        // -1: not tracked here (n7guard stays off).
+        virtual int selfLoads() { return -1; }
 
         virtual bool part(const char* tag, std::string& out) = 0;
         virtual int peerState() = 0;

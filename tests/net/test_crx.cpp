@@ -129,6 +129,11 @@ static void t_netver()
         std::string dg = proto::pack(proto::T_FULL, o);
         t.rx.rx(dg, proto::T_FULL, 1.0, t.stats);
         check(hv == "cccc" && !t.published.full, "#68 netver client: a version refusal is reported as a version mismatch, not as a full host");
+        check(t.rx.full_rx == 0, "#68 netver client: a version refusal does not count as FULL (the menu reads full_rx)");
+        js::V f = js::V::Object();
+        f.set("max", js::V::Int(4));
+        t.rx.rx(proto::pack(proto::T_FULL, f), proto::T_FULL, 2.0, t.stats);
+        check(t.rx.full_rx == 1 && t.published.full, "#68 client: a plain FULL is counted and published");
     }
 }
 

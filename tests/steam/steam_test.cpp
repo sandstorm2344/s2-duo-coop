@@ -424,7 +424,7 @@ int main()
     {
         std::lock_guard<std::recursive_mutex> g(w.mu);
         auto& L = w.lobbies[lobby];
-        check("lobby is friends-only, max 2, nola=2, host/max/name data, no dev tag", L.type == 1 && L.max == 2 && L.data["nola"] == "2" && L.data["host"] == std::to_string(A_ID) &&
+        check("lobby is friends-only, max 2, nola=sandstorm1, host/max/name data, no dev tag", L.type == 1 && L.max == 2 && L.data["nola"] == "sandstorm1" && L.data["host"] == std::to_string(A_ID) &&
                                                                                           L.data["max"] == "2" && L.data["name"] == "HostGuy" && !L.data.count("nola_dev"));
     }
     st::Event he;
@@ -675,6 +675,10 @@ int main()
     bool nl = wait_for([&] { return lb.has("is not a NOLA lobby"); }, 3);
     check("non-NOLA lobby -> left, back to ready", nl && wait_for([&] { return LB.state() == st::State::ready; }, 2) && !w.member_of(other, B_ID) && !w.member_of(lobby, B_ID));
     w.be.set_data(&w, S_ID, other, "nola", "2");
+    LB.join(other);
+    bool ol = wait_for([&] { return lb.count("is not a NOLA lobby") >= 2; }, 3);
+    check("original NOLA lobby (nola=2) -> left: NOLA and NOLA Sandstorm never pair", ol && wait_for([&] { return LB.state() == st::State::ready; }, 2) && !w.member_of(other, B_ID));
+    w.be.set_data(&w, S_ID, other, "nola", "sandstorm1");
     {
         std::lock_guard<std::recursive_mutex> g(w.mu);
         w.lobbies[other].owner = B_ID;

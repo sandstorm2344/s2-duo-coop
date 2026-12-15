@@ -11,6 +11,9 @@
 #include "s2m_qobj.h"
 #include "s2m_save.h"
 #include "s2n_nat_api.h"
+#include "s2m_worn.h"
+
+extern "C" bool s2n_join_api_worn(uint64_t pawn, std::string* out);
 #include "s2m_cgc.h"
 #include "s2m_inter.h"
 #include "s2r_x0.h"
@@ -664,6 +667,16 @@ class XEnv : public Env
         uintptr_t p = *reinterpret_cast<const uintptr_t*>(a + 0x650);
         if (!p) return false;
         return mem_ok(p + 0x678, sizeof(uintptr_t));
+    }
+    bool wornCounts(Obj pawn, Counts& out) override
+    {
+        out.clear();
+        x0::Ref x = to_x(pawn);
+        std::string s;
+        if (!x.valid() || !s2n_join_api_worn(x.address(), &s)) return false;
+        for (auto& kv : s2m_worn::parse(s))
+            if (!kv.second.empty()) out[kv.second] += 1;
+        return true;
     }
     bool count(Obj pawn, const std::string& sid, long long& out) override
     {

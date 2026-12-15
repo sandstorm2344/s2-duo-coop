@@ -1,0 +1,87 @@
+CMD role client
+CMD flag csave 1
+CMD flag n7 1
+CMD flag n7sv 1
+CMD flag n7eq 1
+CMD flag qsync 1
+CMD flag qrollback 1
+CMD flag joinport 0
+CMD flag kit 0
+CMD flag leashown 1
+CMD flag n7guardper 1000
+CMD flag n7guardgap 1000
+CMD t 1
+CMD pawn 1000
+CMD money 500
+CMD inv Medkit 3
+CMD inv GunFora_ST 1
+CMD worn 1 GunM16_ST
+CMD worn 3 Battle_Dolg_Armor
+CMD selfloads 0
+CMD peer up 1 1
+CMD file B/client_applied.txt #S2CA 1 c6ad219ea28b4\nW\tc6ad219ea28b4\n3\tJ,q1,n1,go,s1\n
+CMD file B/s2u_equip.tsv GunM16_ST\tweapon\tA556x45\t30\nGunFora_ST\tweapon\tA545A\t30\nGunAK74_ST\tweapon\tA545A\t30\nBattle_Dolg_Armor\tarmor\t\t\n
+CMD file saved/STEAM/SaveGames/Data/11111111111111111111111111111111.sav AAAAAAAAAAAAAAAAAAAAAAAA-one
+CMD file saved/STEAM/SaveGames/Data/22222222222222222222222222222222.sav BBBBBBBBBBBBBBBBBBBBBBBB-two
+CMD part B 5,3,c6ad219ea28b4,0,0,3,abc
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+LOG NOLA csave: save do cliente carregado; 3 eventos do host ja estao nele (client_applied.txt)
+LOG NOLA n7: host na sessao 1: cargas=0 saves=0 kh=3 geracao=5 pasta_de_saves=propria
+LOG NOLA n7boot: o save carregado do cliente casa com o do host (campanha c6ad219ea28b4, 3 passos, host 3)
+CMD t 2
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+LOG NOLA n7guard: first snapshot of this player's co-op character (4 items, money 500)
+CMD t 5
+CMD selfloads 1
+CMD pawn 2000
+CMD invclear
+CMD inv Medkit 1
+CMD wornclear
+CMD worn 1 GunAK74_ST
+CMD worn 2 GunFora_ST
+CMD worn 3 Battle_Dolg_Armor
+CMD money 200
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+LOG NOLA quest: pawn novo do cliente: contagem de eventos aplicados zerada (mundo voltou ao save base)
+LOG NOLA csave: save do cliente carregado; 3 eventos do host ja estao nele (client_applied.txt)
+LOG NOLA n7boot: o save carregado do cliente casa com o do host (campanha c6ad219ea28b4, 3 passos, host 3)
+LOG NOLA n7guard: client save matches the host after a load this player started (quickload or load menu, not the host): the character comes back from the snapshot of 3 s ago (4 items, money 500)
+STUB qiReset
+CMD t 10
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+STUB unequip 1 GunAK74_ST
+STUB unequip 2 GunFora_ST
+LOG NOLA sxworn: slots agora [1=GunAK74_ST,2=GunFora_ST,3=Battle_Dolg_Armor], do cliente [1=GunM16_ST,3=Battle_Dolg_Armor]: tirados dos slots [1 2], ficam 1, a vestir depois da restauracao 1
+CMD t 12
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+STUB itemRemove GunAK74_ST 1
+STUB modifyMoney 300
+LOG NOLA n7: restaurando o retrato: +[GunM16_ST+1 Medkit+2] -[GunAK74_ST-1] dinheiro +300
+CMD t 13
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+STUB createItem GunM16_ST 1
+STUB createItem Medkit 2
+CMD t 15
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+LOG NOLA n7: ajuste depois das criacoes: +[] -[]
+CMD t 16
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+CMD t 19
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+STUB equip 1 GunM16_ST
+LOG NOLA sxworn: vestido de volta [1=GunM16_ST]; slots agora [1=GunM16_ST,3=Battle_Dolg_Armor]
+CMD t 21
+CMD tick
+STUB lrDrop join_park parceiro de volta / descongelado
+LOG NOLA n7: RESTAURADO: +3 -1 itens, dinheiro 500 (retrato 500), 0 tipos diferentes do retrato
+CMD state
+STATE inv=GunFora_ST:1,Medkit:3 worn=1=GunM16_ST,3=Battle_Dolg_Armor money=500

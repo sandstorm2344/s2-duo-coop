@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -95,6 +96,8 @@ namespace s2m_items
         virtual bool natSpawnI(const s2x_is::IState& st, double x, double y, double z) = 0;
         virtual bool invReadable(Obj o) = 0;
         virtual bool count(Obj pawn, const std::string& sid, long long& out) = 0;
+        // Items in the pawn's gear slots (count() leaves them out): sid -> how many slots hold it.
+        virtual bool wornCounts(Obj, Counts& out) { out.clear(); return false; }
         virtual std::optional<long long> guid(Obj pawn) = 0;
         virtual bool money(Obj pawn, long long& out) = 0;
         virtual bool guidHex(Obj o, std::string& out) = 0;
@@ -247,6 +250,7 @@ namespace s2m_items
         std::string ssText(const Counts& led);
         std::vector<std::string> ylChunks(std::string txt);
         std::vector<std::string> nodeBits(const std::string& prefix, const std::string& sid, long long n);
+        long long nodeCancel(std::deque<std::string>& run, const std::string& prefix, const std::string& sid, long long want, long long& still);
         bool keyParts(const std::string& k, std::string& p, long long& x, long long& y, long long& z);
         bool keyClose(const std::string& a, const std::string& b, bool keyfix, long long tol);
         std::optional<std::string> keyGet(const std::set<std::string>& map, const std::string& k, bool keyfix, long long tol);

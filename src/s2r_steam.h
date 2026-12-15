@@ -24,6 +24,7 @@ namespace s2r
     bool steam_find();
     void steam_session(int mode, const std::string& peer, int port);
     bool steam_host_peer(std::string& host, int& port);
+    uint64_t steam_joined_lobby();  // the lobby the Steam link is joined to as a client, 0 if none
     void steam_stop();
     int steam_stop_exit();
     void steam_invite();
@@ -63,7 +64,7 @@ namespace s2r::steam
     constexpr int LOBBY_CMP_EQUAL = 0;
     constexpr int LOBBY_DIST_WORLDWIDE = 3;
     constexpr const char* LOBBY_KEY = "nola";
-    constexpr const char* LOBBY_VAL = "2";
+    constexpr const char* LOBBY_VAL = "sandstorm1"; // NOLA uses "2": the two mods never pair
     constexpr const char* KEY_HOST = "host";
     constexpr const char* KEY_MAX = "max";
     constexpr const char* KEY_NAME = "name";

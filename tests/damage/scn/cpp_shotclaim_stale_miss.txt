@@ -1,0 +1,27 @@
+role host
+flag downsecs 30
+views 2 3 1 0
+flag shotclaim 1
+flag shotlag 300
+me 100 1 0 0 0
+set me uid 1001
+vpeer 0 up - c1 1
+vpeer 1 up - c2 1
+vremote 0 0 0 0 0 1
+vremote 1 0 0 0 0 2
+npc dog Blinddog 1000 0 0 63 1
+set dog uid 3001
+t 0
+do shotClaim
+vshot 0 1;0;0;0;0;1;0;25.00;0.50;2000;3000;0.400;1.00
+t 0.5
+vx1 0 SC 1,3001,None
+do shotClaim
+hp dog
+vshot 0 2;0;0;0;1;0;0;25.00;0.50;2000;3000;0.400;1.00
+hp dog
+t 0.9
+do shotClaim
+hp dog
+t 12
+do shotClaim

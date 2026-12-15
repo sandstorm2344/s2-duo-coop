@@ -4,9 +4,11 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TSV = os.path.join(ROOT, "data", "s2u_triggers.tsv")
-GD = r"D:\modding\zk_keep\Stalker2\Content\GameLite\GameData"
-QN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(GD, "QuestNodePrototypes")
-SP = sys.argv[2] if len(sys.argv) > 2 else os.path.join(GD, "SpawnActorPrototypes")
+GD = os.environ.get("S2_ZONEKIT", r"D:\modding\zk_keep") + r"\Stalker2\Content\GameLite\GameData"
+ARGS = [a for a in sys.argv[1:] if a != "--force"]
+FORCE = "--force" in sys.argv[1:]  # accept fewer GUIDs / _CondTrigger rows than the table has now
+QN = ARGS[0] if len(ARGS) > 0 else os.path.join(GD, "QuestNodePrototypes")
+SP = ARGS[1] if len(ARGS) > 1 else os.path.join(GD, "SpawnActorPrototypes")
 SUFFIX = "_CondTrigger"
 
 top = re.compile(r"^(\S+)\s*:\s*struct\.begin")
@@ -84,7 +86,13 @@ def num(x):
 
 
 def main():
+    # os.walk yields nothing for a missing folder: never rewrite the shipped table from no input.
+    for what, path in (("QuestNodePrototypes", QN), ("SpawnActorPrototypes", SP)):
+        if not os.path.isdir(path):
+            sys.exit(f"gen_trigguid: {what} folder not found: {path} (set S2_ZONEKIT or pass the folders); {TSV} left unchanged")
     g, cond = scan()
+    if not g or not cond:
+        sys.exit(f"gen_trigguid: no TriggerQuestGuid ({len(g)}) or Trigger conditions ({len(cond)}) found in {QN}; {TSV} left unchanged")
     with open(TSV, encoding="utf-8", newline="") as h:
         rows = h.read().splitlines()
     res, hit = [], 0
@@ -115,6 +123,11 @@ def main():
         used[node] = used.get(node, 0) + 1
         name = node + SUFFIX + ("" if used[node] == 1 else f"_{used[node]}")
         res.append("\t".join([name, quest, num(v[0]), num(v[1]), num(v[2]), num(v[3]), num(v[4]), num(v[5]), num(v[6]), shape, guid]))
+    old_guid = sum(1 for ln in rows if len(ln.split("\t")) > 10 and SUFFIX not in ln.split("\t")[0] and len(ln.split("\t")[10]) == 32)
+    old_cond = sum(1 for ln in rows if SUFFIX in ln.split("\t")[0])
+    if (hit < old_guid or len(res) - base < old_cond) and not FORCE:
+        sys.exit(f"gen_trigguid: the new table would have fewer trigger GUIDs ({hit} < {old_guid}) or {SUFFIX} rows ({len(res) - base} < {old_cond}) "
+                 f"than {TSV}: check the input folders, or pass --force to accept it; table left unchanged")
     with open(TSV, "w", encoding="utf-8", newline="\n") as h:
         h.write("\n".join(res) + "\n")
     print(f"gen_trigguid: {len(res)} rows, {hit} with TriggerQuestGuid, {len(g)} guid nodes in {QN}; {len(res) - base} {SUFFIX} rows added, {miss} cond guids without trigger geometry")

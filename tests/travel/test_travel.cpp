@@ -212,7 +212,44 @@ static void test_cine_client() {
     e.advance(0.1);
     T.tickA();
     CHECK(!T.frozen());
+    // the capped scene ends: its 1 s hide window must not build a fresh freeze
+    e.x1["V"] = "0,4,c,1";
+    e.advance(0.1);
+    T.tickA();
+    CHECK(!T.frozen());
+    CHECK(e.countLog("cliente CONGELADO e protegido") == 2);
     dump("cine_client", e);
+}
+
+static void test_unstuck_cine() {
+    FakeEnv e;
+    e.flags["cine"] = 1;
+    e.pos = {0, 0, 0};
+    Travel T(&e);
+    e.x1["V"] = "1,3,c,1";
+    T.tickA();
+    CHECK(T.frozen());
+    CHECK(e.countLog("cliente CONGELADO e protegido") == 1);
+    T.unstuck();
+    CHECK(!T.frozen());
+    CHECK(e.hasLog("cliente LIBERADO (unstuck key)"));
+    e.advance(0.1);
+    T.tickA();
+    CHECK(!T.frozen());
+    CHECK(e.countLog("cliente CONGELADO e protegido") == 1);
+    e.x1["V"] = "0,3,c,1";
+    e.advance(0.1);
+    T.tickA();
+    CHECK(!T.frozen());
+    e.advance(1.2);
+    T.tickA();
+    CHECK(!T.frozen());
+    e.x1["V"] = "1,4,c,1";
+    e.advance(0.1);
+    T.tickA();
+    CHECK(T.frozen());
+    CHECK(e.countLog("cliente CONGELADO e protegido") == 2);
+    dump("unstuck_cine", e);
 }
 
 static void test_cine_mqpull() {
@@ -1038,6 +1075,7 @@ int main() {
     test_leash_check();
     test_cine_host();
     test_cine_client();
+    test_unstuck_cine();
     test_cine_god_handoff();
     test_cine_mqpull();
     test_cine_follow();

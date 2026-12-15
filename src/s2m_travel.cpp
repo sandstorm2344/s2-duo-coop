@@ -556,6 +556,31 @@ void Travel::cineTick0() {
     }
 }
 
+std::string Travel::unstuck() {
+    std::string r;
+    auto add = [&](const std::string& s) {
+        if (!s.empty()) r += (r.empty() ? "" : " ") + s;
+    };
+    if (tpf_.job) {
+        tpfEnd("unstuck");
+        add("teleport=cancelled");
+    }
+    if (cineRestore("unstuck key")) {
+        add("freeze=released");
+        // keep it off for the rest of this host scene: cineFreeze would rebuild it on the next tick while #V says on
+        if (cv_.rc || env_->now() < cv_.hideUntil) cv_.fzBlock = true;
+    }
+    if (env_->pawnValid()) {
+        std::string pose;
+        env_->unstuckPose(pose);
+        add(pose);
+        if (!env_->lifeDownFrozen()) add(std::string("mov=") + tf(env_->setMovementMode(1)));
+        add(std::string("input=") + tf(env_->enableInput()));
+    }
+    log("NOLA unstuck: the player pressed the unstuck key: " + (r.empty() ? std::string("no pawn") : r));
+    return r;
+}
+
 bool Travel::cineRestore(const std::string& why) {
     if (!cv_.fz) return false;
     Freeze F = *cv_.fz;
@@ -580,7 +605,7 @@ void Travel::cineFreeze() {
     else if (!env_->peerUp()) why = "outro lado em silencio";
     else if (!mqOk()) why = "fora da missao principal (mqpull)";
     else if (cv_.rc || now < cv_.hideUntil) want = true;
-    if (!cv_.rc) cv_.fzBlock = false;
+    if (!cv_.rc && now >= cv_.hideUntil) cv_.fzBlock = false;
     if (want && cv_.fzBlock) return;
     double cinemax = fl("cinemax", 180);
     if (want && cv_.fz && now - cv_.fz->at > cinemax) {
@@ -869,6 +894,19 @@ bool Travel::tpfLeash(double x, double y, double z) {
 
 void Travel::tpfStep(TpfJob& J, double now) {
     if (J.stage == "wait") {
+        // NOLA issue #99: a joiner pulled along while the stash was open stayed in the stash pose after the teleport.
+        // Wait (tpfui s at most) until the inventory / stash window is closed.
+        std::string ui;
+        if (!J.uiDone && fl("tpfui", 30) > 0 && env_->uiBusy(ui)) {
+            if (J.uiw == 0) {
+                log(fmt("NOLA tpfloor: %s: %s open here -> the teleport waits until it is closed (up to %.0f s, tpfui)", J.why.c_str(), ui.c_str(), fl("tpfui", 30)));
+                env_->uiWaitNote();
+            }
+            J.uiw += 1;
+            if (J.uiw <= static_cast<int>(fl("tpfui", 30))) return;
+            log(fmt("NOLA tpfloor: %s: still open after %d s: teleport anyway", J.why.c_str(), J.uiw - 1));
+            J.uiDone = true;
+        }
         J.w += 1;
         Remote r;
         if (env_->remoteIn("tpfloor", r) && now - r.recv < 2 && (r.x - J.x) * (r.x - J.x) + (r.y - J.y) * (r.y - J.y) < 1e8) {
@@ -1492,6 +1530,7 @@ void s2m_travel_tick_a() { if (g_travel) g_travel->tickA(); }
 void s2m_travel_tick_b() { if (g_travel) g_travel->tickB(); }
 std::string s2m_travel_out_v() { return g_travel ? g_travel->outV() : std::string(); }
 std::string s2m_travel_out_ft() { return g_travel ? g_travel->outFt() : std::string(); }
+std::string s2m_travel_unstuck() { return g_travel ? g_travel->unstuck() : std::string(); }
 bool s2m_travel_remote_cine() { return g_travel && g_travel->remoteCine(); }
 bool s2m_travel_cine_on() { return g_travel && g_travel->cineOn(); }
 bool s2m_travel_frozen() { return g_travel && g_travel->frozen(); }

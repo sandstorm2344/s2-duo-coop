@@ -46,6 +46,7 @@ file	s2u_qcatch.tsv	a	s2m_quest.cpp data			quest catch-up table
 file	s2u_qbranch.tsv	a	s2m_quest.cpp data			quest branch table
 file	s2u_qpick.tsv	a	s2m_quest.cpp data			quest pickup table
 file	s2u_qdrop.tsv	a	s2m_quest.cpp data			quest drop table
+file	s2c_deny.txt	a	s2m_quest.cpp data			host quest events a joiner never copies (they leave the joiner stuck)
 file	s2c_skip.txt	a	s2m_quest.cpp data			client quest skip list
 file	s2u_dlg_header.tsv	a	-			embedded since D1, no DLL reader
 file	flags.txt	b	s2x_flags.cpp flags_poll			written by the installer and by the player

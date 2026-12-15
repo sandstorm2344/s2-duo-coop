@@ -1,4 +1,4 @@
-# Contributing to NOLA
+# Contributing to NOLA Sandstorm
 
 Thanks for helping! Bug reports, test reports, translations, docs and code are all welcome. For reports and ideas, see [How to contribute](README.md#how-to-contribute). This page is about pull requests.
 

@@ -138,6 +138,7 @@ namespace lsx
         Hw host = Hw::none;
         bool up = false;
         double t = 0, t0 = 0, hostAt = 0, upAt = -1, rxAt = 0;
+        double hubAt = -1;   // last relay control traffic (roster/peer): keeps a pawnless loading host alive past lssilent
         int frames = 0;
         bool partB = false, partNN = false, natnpc = false;
         bool joinBusy = false;
@@ -151,7 +152,9 @@ namespace lsx
     inline Hold gate(const In& i)
     {
         if (i.flag != 1 || !i.client || !i.relay) return Hold::off;
-        if (i.t - i.rxAt > i.silent) return Hold::gone;
+        // a loading host has no pawn and sends no app data, only the hub roster: that still proves it is alive (lsholdwait bounds it)
+        double live = i.host == Hw::loading && i.hubAt > i.rxAt ? i.hubAt : i.rxAt;
+        if (i.t - live > i.silent) return Hold::gone;
         if (i.host == Hw::loading) return i.t - (i.hostAt > i.t0 ? i.hostAt : i.t0) > i.wait ? Hold::gone : Hold::host;
         if (i.host == Hw::held) return Hold::enter;
         if (!i.up) return i.t - (i.hostAt > i.t0 ? i.hostAt : i.t0) > i.wait ? Hold::gone : Hold::peer;

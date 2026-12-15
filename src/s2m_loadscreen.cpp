@@ -66,8 +66,8 @@ namespace
         x0::Ref wr, tb;
         x0::TextKeep keep;
         bool kept = false;
-        double t0 = 0, hostAt = 0, logAt = 0, goneAt = -1, rxAt = 0;
-        uint64_t rx = 0;
+        double t0 = 0, hostAt = 0, logAt = 0, goneAt = -1, rxAt = 0, hubAt = 0;
+        uint64_t rx = 0, hub = 0;
         lsx::Hw host = lsx::Hw::none;
         lsx::Up up;
         lsx::Dose dose;
@@ -118,6 +118,15 @@ namespace
         s2r::Stats st;
         if (!s2r::x0_stats(st)) return false;
         rx = st.tot_recv;
+        return true;
+    }
+
+    // relay control traffic (the hub sends a roster every 1 s, also while the host's game thread loads without a pawn)
+    bool hub_rx(uint64_t& n)
+    {
+        s2r::Stats st;
+        if (!s2r::x0_stats(st)) return false;
+        n = st.roster_rx + st.peer_rx;
         return true;
     }
 
@@ -191,6 +200,8 @@ namespace
         g_h.t0 = x0::now();
         g_h.rxAt = g_h.t0;
         relay_rx(g_h.rx);
+        g_h.hubAt = g_h.t0;
+        hub_rx(g_h.hub);
         g_h.host = host_world(nullptr);
         g_h.hostAt = g_h.t0;
     }
@@ -228,6 +239,8 @@ namespace
         dose_tick();
         uint64_t rx = 0;
         if (relay_rx(rx) && rx != g_h.rx) { g_h.rx = rx; g_h.rxAt = t; }
+        uint64_t hb = 0;
+        if (hub_rx(hb) && hb != g_h.hub) { g_h.hub = hb; g_h.hubAt = t; }
         uint32_t ep = 0;
         lsx::Hw hw = host_world(&ep);
         if (hw != g_h.host)
@@ -250,6 +263,7 @@ namespace
         in.hostAt = g_h.hostAt;
         in.upAt = g_h.up.at;
         in.rxAt = g_h.rxAt;
+        in.hubAt = g_h.hubAt;
         in.frames = g_h.up.frames;
         std::string s;
         in.partB = x0::rpart("B", s);
@@ -429,8 +443,11 @@ namespace
     ::x0::ModReg g_ls_reg(::x0::Mod::session, "loadscreen", &ls_init);
 }
 
+extern "C" void s2m_lsh_mod_load();
+
 extern "C" bool s2m_ls_before_load()
 {
+    s2m_lsh_mod_load();
     if (!g_h.on) return false;
     release("new save load");
     return true;

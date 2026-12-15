@@ -1,6 +1,23 @@
-# NOLA: Changelog
+# NOLA Sandstorm: Changelog
 
 [← Back to the overview](README.md)
+
+## NOLA Sandstorm (unreleased)
+
+First changes on top of NOLA v1.6.1 (STALKER 2 patch 2.1, Steam build 26123434).
+
+- **New name:** NOLA Sandstorm, a fork of NOLA focused on two-player co-op. The main menu title, in-game messages, installer and docs use the new name.
+- **Own Steam lobbies:** NOLA Sandstorm lobbies are tagged `nola=sandstorm1` (NOLA uses `2`), so NOLA and NOLA Sandstorm players never join each other.
+- **Cloud build:** a GitHub Actions workflow builds the DLL on Windows. The RE-UE4SS path in `cppbuild` is now the `RE_UE4SS_DIR` CMake setting.
+- **Old gear after a quickload (NOLA issues [#123](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/123) and [#96](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/96)):** a joiner who pressed the quickload key (F8) or used the load menu in the host's game got the gear of that old save. The mod now keeps a rolling snapshot of the joiner's items, money and worn gear (taken a few items per frame, every 10 s), notices loads the player started (as opposed to loads that follow the host), and gives the character back after them. Setting `n7guard=0` turns it off.
+- **Joiner stuck in a story dialog (NOLA issue [#115](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/115)):** after the host talked to Yanov (Dmytro Nor) or the Doctor (An Act of Mercy), a follow-up dialog of that mission opened on the joiner's PC, the joiner took the dialog lead, and its answers could not move the mission on (story missions run only on the host). The joiner could not answer, cancel or open a menu. Now, when every answer on screen belongs to a mission that runs only on the host, the joiner's copy hides its answers, ends the dialog and shows a short note that the host has to talk; trader and quest-giver dialogs with ordinary answers are not affected. Setting `ldhostq=0` turns it off.
+- **Stuck in the stash pose after travelling (NOLA issue [#99](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/99)):** a joiner who had the stash or inventory open when the host fast travelled was pulled along and stayed frozen in the stash pose. The pull now waits until the window is closed (up to 30 s, `tpfui`) and tells the joiner to close it.
+- **Black screen that never clears in Escape from the Cage (NOLA issue [#117](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/117)):** the joiner ran its copy of the host's knock-out blackout (`E11_MQ03_PlayPostProcess`), and nothing ended it there, because the mission only runs on the host. Host quest events listed in the new `data/s2c_deny.txt` are never copied to the joiner (`qdeny=0` turns it off); the blackout is the first entry, so the joiner skips it and is still moved into the cage with the host.
+- **Boxes a far-away player broke stayed whole (NOLA issue [#122](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/122)):** a break that arrives while the object is not loaded on this PC (the other player broke ammo boxes in a room you had not reached) was dropped after one try. It is now kept and tried again every 2 s once you are within 150 m (`dobjretry`), so the boxes are broken when you walk in.
+- **Items dropped from a gear slot were invisible to the other player (NOLA issue [#118](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/118)):** the drop detector compared bag counts, and the game's bag count leaves out the gear slots, so dragging a weapon or armour straight from its slot onto the ground was never seen. It now counts bag and slots together (`idropworn`); equipping or unequipping keeps the total, so it does not look like a drop.
+- **Unstuck key, Ctrl+End:** for the scripted-scene locks that still happen (for example NOLA issue [#116](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/116), the joiner left lying on the floor after the Subtle Matter wake-up scene), the player presses Ctrl+End instead of restarting the game. It cancels a pending pull-along teleport, releases the co-op cinematic freeze, stops the body animation, clears a camera fade, ends every dialog and gives back movement and controls (a downed player stays down). `unstuckkey` changes the key (0 turns it off).
+- **Bug reports from both PCs:** pressing Ctrl+F10 on either PC now also makes the other PC save its side of the same moment (same report id in both files; `reportpair=0` turns it off). New `collect_logs.bat` next to `install.bat` zips the reports, the last session logs and the text of the newest game crash reports (masked, no memory dumps) onto the Desktop.
+- **Docs:** INSTALL.md named the wrong game build (25382007); the mod checks for 26123434.
 
 ## v1.6.1 (2026-12-09)
 

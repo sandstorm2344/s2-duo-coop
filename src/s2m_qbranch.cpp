@@ -581,6 +581,16 @@ namespace s2m_qbranch
         return d && d == it->second.dlg && rd_seh(reinterpret_cast<void*>(it->second.w + kWSid), &h, 4) && h == it->second.h;
     }
 
+    std::vector<std::string> shown_now()
+    {
+        std::vector<std::string> r;
+        uint64_t d = cur_dlg();
+        if (!d) return r;
+        for (auto& kv : g_shown)
+            if (kv.second.dlg == d) r.push_back(kv.first);
+        return r;
+    }
+
     bool pick(const std::string& phrase, std::string& err)
     {
         auto it = g_shown.find(lc(phrase));

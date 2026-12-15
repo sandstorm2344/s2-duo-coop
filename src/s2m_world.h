@@ -202,7 +202,8 @@ class World
 #endif
 
   private:
-    struct DoorSeen { double y0 = 0; bool open = false; bool chg = false; };
+    // stale: state from before a world change (load); re-baselined on the next leaf read, never re-sent.
+    struct DoorSeen { double y0 = 0; bool open = false; bool chg = false; bool stale = false; };
     struct OutEnt { std::string key; bool open = false; double at = 0; };
     struct DoorPend { std::string st; double at = 0; int n = 0; };
     struct LockSeen { bool locked = false; bool chg = false; };
@@ -222,6 +223,8 @@ class World
         std::optional<int> sess;
         std::optional<std::string> nl;
         std::optional<int64_t> pw;
+        std::optional<std::string> wk;   // world key (gate key, as dobj): a change means a load on this PC
+        std::optional<std::string> lvl;  // level name, as dobj
     };
 
     struct DCls { std::string k; const DestructRow* e = nullptr; bool w = false; };
@@ -245,6 +248,10 @@ class World
         std::unordered_map<std::string, double> quiet;
         std::map<std::string, DPend> pend;
         std::vector<std::string> mine;
+        // NOLA issue #122: breaks received while the object was not loaded on this PC (the other player was far away);
+        // tried again when the player is near (entry -> tries in range).
+        std::map<std::string, int> retry;
+        double retry_at = 0;
         std::string last_z;
         double list_at = 0;
         double poll_at = 0;
@@ -281,6 +288,8 @@ class World
         std::map<std::string, std::string> qapp;
         std::unordered_set<std::string> qmiss;
         double qlist_at = 0;
+        std::optional<std::string> wk;   // world key (gate key, as dobj): a change means a load on this PC
+        std::optional<std::string> lvl;  // level name, as dobj
     };
 
     struct AnomEnt { std::string key; std::string cls; double x = 0, y = 0, z = 0, r = 0, h = 0, cd = 0; };
@@ -356,6 +365,7 @@ class World
     std::string dobj_hide(Ref o);
     bool dobj_hidden(Ref o);
     void dobj_receive(double now);
+    void dobj_retry(double now, const Vec3& lpos);
     void dobj_evaluate(std::map<std::string, DSeen>& cur, double now, const Vec3& lpos, double r2);
     void dobj_scan(double now, const Vec3& lpos, double r2);
     void dobj_poll(double now, const Vec3& lpos, double r2);

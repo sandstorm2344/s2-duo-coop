@@ -1,4 +1,4 @@
-# Developing NOLA
+# Developing NOLA Sandstorm
 
 [← Back to the overview](README.md)
 
@@ -56,7 +56,7 @@ Some suites need things you make yourself and never commit: a save from your own
 
 Copy the payload into `Stalker2\Binaries\Win64\` and the pak into `Stalker2\Content\Paks\~mods\`, like the [manual install](INSTALL.md). `tools\hotreload.ps1` swaps a new DLL into a running game.
 
-For live debugging, [Game Crawler](https://github.com/Joaovitor404silva/Game-Crawler) (an in-process debugger with an MCP server) and its [Anomaly Scanner](https://github.com/Joaovitor404silva/Anomaly-Scanner) plugin work with NOLA.
+For live debugging, [Game Crawler](https://github.com/Joaovitor404silva/Game-Crawler) (an in-process debugger with an MCP server) and its [Anomaly Scanner](https://github.com/Joaovitor404silva/Anomaly-Scanner) plugin work with NOLA Sandstorm.
 
 ## Reverse engineering
 

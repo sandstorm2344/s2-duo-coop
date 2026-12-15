@@ -3,6 +3,7 @@
 #include "s2m_pop.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -778,6 +779,38 @@ namespace s2m_lock
                 LockView p;
                 if (fint("dsync", 1) == 1 && d.ds_sh && (ld_peer(p) || d.ds_n > 0)) ld_hide(vw, true, "o outro lado lidera o dialogo (dsync)");
                 else if (has_av) ld_hide(vw, false, "o outro lado soltou o dialogo");
+                return;
+            }
+            // NOLA issue #115: a dialog of a mission that only runs on the host (qmuteq) opened on this joiner, for example
+            // the NPC's follow-up after the host's conversation. Its answers cannot move the host-only mission on here and the
+            // game does not let the player cancel it: the joiner was stuck in the answer menu. Do not lead it: hide the
+            // answers and end it; the host carries the conversation.
+            if (!x0::is_host() && (d.mode.empty() || d.mode == "lead") && fint("ldhostq", 1) == 1)
+            {
+                std::string mq;
+                if (s2m_dlgview::host_only(W.dlg_answers(), W.host_missions(), mq))
+                {
+                    if (d.mode == "lead" && mine && mine->why == "dlg") ld_free("dialogo de missao so do host");
+                    d.mode = "hostq";
+                    d.held_at = now;
+                    d.tries = 0;
+                    d.cl = -99;
+                    x0::log("NOLA lead: dialog of a host-only mission (" + mq + ") opened on this joiner: answers hidden and the dialog ends here; the host carries the conversation (ldhostq)");
+                    W.hostq_note();
+                }
+            }
+            if (d.mode == "hostq")
+            {
+                ld_hide(vw, true, "missao so do host");
+                if (now - d.held_at >= fnum("ldhostqwait", 0.5) && now - d.cl >= 1.0 && d.tries < 8)
+                {
+                    d.cl = now;
+                    ++d.tries;
+                    // UIDialogClose skips forced dialogs: after two tries end it through the game's dialog queue.
+                    bool ok = d.tries <= 2 ? W.close_dialog(vw) : W.dlg_end();
+                    if (d.tries == 1 || d.tries == 3 || d.tries == 8)
+                        x0::log(sf("NOLA lead: host-only mission dialog close try %d (%s) ok=%s", d.tries, d.tries <= 2 ? "UIDialogClose" : "XClearDialogQueue", ok ? "true" : "false"));
+                }
                 return;
             }
             if (d.mode.empty())
@@ -1797,6 +1830,7 @@ namespace s2m_lock
 
 #ifndef S2M_LOCK_TEST
 #include "s2m_qbranch.h"
+#include "s2m_text.h"
 extern "C" bool s2m_solo_scene_take();
 extern "C" bool s2m_solo_scene_recent(double sec);
 namespace s2m_lock
@@ -1898,7 +1932,12 @@ namespace s2m_lock
                 Ref p = x0::first_of(L"BP_Stalker2Character_C");
                 if (!p) return false;
                 Ref a = x0::call_o(p, L"GetInteractedActor");
-                return a && s2m_pop::vendorInfo(a.address(), out);
+                if (!a) return false;
+                // pop's Ids are its own counters, not addresses: go through the address entry point.
+                if (s2m_pop::vendorInfoAddr(a.address(), out)) return true;
+                // Fallback: vendor table row near the actor (covers host-only vendor copies pop skips).
+                Vec3 q;
+                return x0::call_v(a, L"K2_GetActorLocation", q) && s2m_pop::vendorNear(q.x, q.y, q.z, x0::fd("vendtr", 1500), out);
             }
 
             int answers_vis(const Ref& view) override
@@ -1931,6 +1970,40 @@ namespace s2m_lock
                 return ok;
             }
             int dlg_npc(const Ref& view) override { return s2m_qbranch::dlg_npc(view.address()); }
+            std::vector<std::string> dlg_answers() override { return s2m_qbranch::shown_now(); }
+            void hostq_note() override { x0::ui_msg("ldhostq", nola_text::tx(nola_text::T::ld_hostq), 6); }
+            // qmute_client.txt "Q<TAB>mission<TAB>kind" rows: with qmuteq=1 these missions run only on the host.
+            const std::set<std::string>& host_missions() override
+            {
+                static std::set<std::string> m;
+                static bool loaded = false;
+                static const std::set<std::string> none;
+                if (x0::fi("qmuteq", 1) != 1) return none;
+                if (!loaded)
+                {
+                    loaded = true;
+                    std::string text;
+                    if (x0::data("qmute_client.txt", text))
+                    {
+                        size_t b = 0;
+                        while (b < text.size())
+                        {
+                            size_t e = text.find('\n', b);
+                            if (e == std::string::npos) e = text.size();
+                            std::string ln = text.substr(b, e - b);
+                            b = e + 1;
+                            if (!ln.empty() && ln.back() == '\r') ln.pop_back();
+                            if (ln.size() < 3 || ln[0] != 'Q' || ln[1] != '\t') continue;
+                            size_t t2 = ln.find('\t', 2);
+                            std::string q = ln.substr(2, t2 == std::string::npos ? std::string::npos : t2 - 2);
+                            for (char& c : q) c = (char)std::tolower((unsigned char)c);
+                            if (!q.empty()) m.insert(q);
+                        }
+                    }
+                    x0::logf("NOLA lead: %d missions run only on the host (qmute_client.txt): their dialogs are the host's (ldhostq)", (int)m.size());
+                }
+                return m;
+            }
             // UIDialogClose skips forced dialogs; XClearDialogQueue ends every dialog through the game's normal end (FUN_1430db056).
             bool dlg_end() override
             {
@@ -1967,7 +2040,7 @@ namespace s2m_lock
                     s.own = x0::is_own_body(r);
                     // Use the population module's selected vendor actor too;
                     // a trader may move outside the narrower dialogue radius.
-                    s.vendor = s2m_pop::isVendor(s.addr);
+                    s.vendor = s2m_pop::isVendorAddr(s.addr);
                     Ref c;
                     if (x0::prop<Ref>(r, "NPCComponent", c) && c)
                     {

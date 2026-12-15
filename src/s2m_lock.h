@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -105,6 +106,14 @@ namespace s2m_lock
             virtual bool dlg_pick(const std::string&) { return false; }
             virtual int dlg_npc(const x0::Ref&) { return -1; }
             virtual bool dlg_end() { return false; }
+            // ldhostq: answer SIDs (lower case) of the open dialog, and the missions (lower case) that only run on the host.
+            virtual std::vector<std::string> dlg_answers() { return {}; }
+            virtual void hostq_note() {}
+            virtual const std::set<std::string>& host_missions()
+            {
+                static const std::set<std::string> none;
+                return none;
+            }
         };
 
         class Engine

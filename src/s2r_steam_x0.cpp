@@ -248,6 +248,13 @@ namespace s2r
         return true;
     }
 
+    uint64_t steam_joined_lobby()
+    {
+        std::lock_guard<std::mutex> g(g_smu);
+        if (!g_link || !g_link->ready() || g_link->state() != steam::State::joined) return 0;
+        return g_link->lobby();
+    }
+
     void steam_stop()
     {
         std::lock_guard<std::mutex> g(g_smu);

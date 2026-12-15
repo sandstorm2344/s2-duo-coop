@@ -209,6 +209,7 @@ namespace x0::in
             bool new_sess = false;
             uint64_t ring_seen = 0, hist_n = 0;
             std::deque<PosRec> hist;
+            std::string hist_sid;  // sender session of hist: a new sid (partner restarted/replaced) starts a new history
         };
         std::array<View, kMaxClients> vw;
         Snap& snap = vw[0].snap;

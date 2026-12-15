@@ -324,6 +324,20 @@ int main()
         tick(0.3);
         ck(count("SpawnAkComponentAtLocation") == 0 && count("PostEventAtLocation") == 0, "client: a waiting line the host cut is never played");
     }
+    {
+        client(1, 0);
+        W().nat["Bandit_1"] = c1;
+        rx("Bandit_1,v,Voiceover/X/VO_1,1");
+        tick();
+        ck(count("PostAkEventAndWaitForEnd VO_1") == 1, "client: frozen snapshot, the line plays once");
+        W().trace.clear();
+        for (int i = 0; i < 9; ++i) tick();
+        ck(count("PostAkEventAndWaitForEnd") == 0 && count("SpawnAkComponentAtLocation") == 0 && count("PostEventAtLocation") == 0 && count(" Stop") == 0,
+           "client: the same WS text held 2.7 s does not restart the line");
+        for (int i = 0; i < 8; ++i) tick();
+        ck(count("PostAkEventAndWaitForEnd") == 0 && count("SpawnAkComponentAtLocation") == 0 && count("PostEventAtLocation") == 0 && count(" Stop") == 0,
+           "client: still not restarted after 5.1 s");
+    }
 
     std::printf("%d/%d passed\n", g_n - g_fail, g_n);
     return g_fail ? 1 : 0;

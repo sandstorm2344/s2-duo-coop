@@ -18,6 +18,7 @@
 
 extern "C" bool s2m_solo_join_pass(int on, int* asked, int* allowed, unsigned* mask);
 extern "C" bool s2m_ls_before_load();
+extern "C" int s2m_lsh_self_loads();
 
 extern "C" {
 bool s2m_save_no_info(std::string*, std::string*, std::string*, std::string*) { return false; }
@@ -217,8 +218,28 @@ public:
     }
     bool writeAbs(const std::string& path, const std::string& bytes) override
     {
-        std::wstring w = wide(path);
-        if (!x0::write_bin(w, bytes, false)) return false;
+        // Never truncate a save in place: write <file>.n7tmp, flush it, then swap it in with one rename. On any failure the
+        // target keeps its old bytes and the temp file is removed.
+        std::wstring w = wide(path), tmp = w + L".n7tmp";
+        HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        bool ok = true;
+        size_t put = 0;
+        while (put < bytes.size())
+        {
+            size_t left = bytes.size() - put;
+            DWORD want = left > (size_t)(1 << 24) ? (DWORD)(1 << 24) : (DWORD)left;
+            DWORD got = 0;
+            if (!WriteFile(h, bytes.data() + put, want, &got, nullptr) || got == 0) { ok = false; break; }
+            put += got;
+        }
+        if (ok && !FlushFileBuffers(h)) ok = false;
+        CloseHandle(h);
+        if (!ok || !MoveFileExW(tmp.c_str(), w.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+            DeleteFileW(tmp.c_str());
+            return false;
+        }
         WIN32_FILE_ATTRIBUTE_DATA a;
         if (!GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &a)) return false;
         unsigned long long n = ((unsigned long long)a.nFileSizeHigh << 32) | a.nFileSizeLow;
@@ -517,6 +538,7 @@ public:
         if (!x0::call0(mp, L"XLoadLastSave")) { err = "XLoadLastSave falhou"; return false; }
         return true;
     }
+    int selfLoads() override { return s2m_lsh_self_loads(); }
     int loadBegins(std::string& guid) override
     {
         char g[40] = {};

@@ -344,3 +344,8 @@ sAS	sfrom	s	both
 sAS	sscope	s	peer
 sAS	srelay	i	1
 sAS	srule	s	puppet_per_peer
+sRPT	smodule	s	x0
+sRPT	sfrom	s	both
+sRPT	sscope	s	peer
+sRPT	srelay	i	1
+sRPT	srule	s	symmetric_mirror

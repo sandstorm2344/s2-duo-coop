@@ -271,6 +271,25 @@ int main()
     tick();
     ck(out_ws().find("PLY1,s,SK_AK74,2,d5.0:45.0") != std::string::npos, "host relay keeps the shooter's direction");
 
+    reset("client", 1, 1);
+    W().pup[0] = hp;
+    W().x1 = "#WS:1,PLY,s,SK_AK74,1";
+    for (int i = 0; i < 9; ++i) tick();
+    ck(count("PostEventAtLocation") == 1, "frozen snapshot: the same WS text 2.7 s later is not replayed as a sender restart");
+    for (int i = 0; i < 18; ++i) tick();
+    ck(count("PostEventAtLocation") == 1, "frozen snapshot: still played once after 8.1 s");
+    W().trace.clear();
+    W().x1 = "#WS:1,PLY,s,SK_AK74,1,d0.0:0.0";
+    tick();
+    ck(count("PostEventAtLocation") == 1, "new text with a lower seq after 2 s is a sender restart and plays");
+
+    reset("host", 3, 0);
+    W().pup[0] = pa;
+    W().pup[1] = pb;
+    W().vx1[1] = "#WS:1,PLY,s,SK_AK74,1";
+    for (int i = 0; i < 18; ++i) tick();
+    ck(count("PostEventAtLocation") == 1 && count("at=GuestB") >= 1, "host: a frozen view-1 snapshot is not replayed");
+
     std::printf("%d/%d passed\n", g_n - g_fail, g_n);
     return g_fail ? 1 : 0;
 }

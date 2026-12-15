@@ -159,6 +159,7 @@ static void check(const char* name, bool ok, const std::string& d = {})
 }
 
 static bool peer_is(const std::string& p) { return s2r::x0_status().find("peer=" + p + ":") != std::string::npos; }
+static bool hub_is() { return s2r::x0_status().find(" hub clients=") != std::string::npos; }
 static bool st_is(const char* s) { return s2r::steam_status().rfind(std::string("steam ") + s, 0) == 0; }
 
 struct Notes
@@ -261,17 +262,18 @@ int main()
         std::lock_guard<std::recursive_mutex> g(w.mu);
         auto& L = w.lobbies[lobby];
         check("Host co-op (x0_session 1) -> lobby for maxclients+1 = 2, public with nola_dev tag (steamdev=1), hosting note 1/2",
-              hs && hup && L.max == 2 && L.type == 2 && L.data["nola_dev"] == "glue" && L.data["nola"] == "2" && hn.n == 1 && hn.max == 2 && hn.lobby == lobby, s2r::steam_status());
+              hs && hup && L.max == 2 && L.type == 2 && L.data["nola_dev"] == "glue" && L.data["nola"] == "sandstorm1" && hn.n == 1 && hn.max == 2 && hn.lobby == lobby, s2r::steam_status());
     }
     check("steaminvite=1 -> invite dialog opened once on hosting", wait_for([&] { return w.invites.size() == 1; }, 2));
-    check("relay host on netpeer while no Steam member (LAN co-op unchanged)", s2r::x0_active() && peer_is("127.0.0.9"), s2r::x0_status());
+    check("relay host is a one-slot hub while no Steam member (LAN/IP joiners can find and reach it, netpeer ignored)",
+          s2r::x0_active() && hub_is() && s2r::x0_status().find(" hub clients=0/1 ") != std::string::npos, s2r::x0_status());
 
     {
         std::lock_guard<std::recursive_mutex> g(w.mu);
         w.lobbies[lobby].members.push_back(B_ID);
     }
     s2r::SteamNote mi;
-    bool in = wait_for([&] { return notes.find(s2r::SteamNote::Kind::member_in, &mi) && peer_is("127.0.0.1"); }, 3);
+    bool in = wait_for([&] { return notes.find(s2r::SteamNote::Kind::member_in, &mi) && peer_is("127.0.0.1") && !hub_is(); }, 3);
     check("Steam member joins a 1-slot host -> note member_in, relay peer rerouted to the Steam link", in && mi.name == "FriendGal" && mi.n == 2 && mi.max == 2 &&
                                                                                                           has_log("the one co-op slot follows the Steam lobby member"),
           s2r::x0_status());
@@ -280,7 +282,7 @@ int main()
         auto& m = w.lobbies[lobby].members;
         m.erase(std::remove(m.begin(), m.end(), B_ID), m.end());
     }
-    check("member leaves -> note member_out, relay back on netpeer", wait_for([&] { return notes.find(s2r::SteamNote::Kind::member_out) && peer_is("127.0.0.9"); }, 3),
+    check("member leaves -> note member_out, relay back to the one-slot hub", wait_for([&] { return notes.find(s2r::SteamNote::Kind::member_out) && hub_is(); }, 3),
           s2r::x0_status());
 
     stub::keys[VK_HOME]();
@@ -316,7 +318,7 @@ int main()
         std::string keepListen = stub::flags["netlisten"];
         stub::flags.erase("netlisten");  // stock ports: host 7779, client 7778 (a fixed netlisten hides the bug)
         uint64_t rl = w.be.create_lobby(&w, S_ID, 2, 4);
-        w.be.set_data(&w, S_ID, rl, "nola", "2");
+        w.be.set_data(&w, S_ID, rl, "nola", "sandstorm1");
         w.be.set_data(&w, S_ID, rl, "host", std::to_string(S_ID).c_str());
         w.be.set_data(&w, S_ID, rl, "name", "HostPal");
         w.be.set_data(&w, S_ID, rl, "nola_dev", "glue");
@@ -346,7 +348,7 @@ int main()
     stub::role = "client";
     stub::boot = "client";
     uint64_t hl = w.be.create_lobby(&w, S_ID, 2, 4);
-    w.be.set_data(&w, S_ID, hl, "nola", "2");
+    w.be.set_data(&w, S_ID, hl, "nola", "sandstorm1");
     w.be.set_data(&w, S_ID, hl, "host", std::to_string(S_ID).c_str());
     w.be.set_data(&w, S_ID, hl, "name", "HostPal");
     w.be.set_data(&w, S_ID, hl, "nola_dev", "glue");
@@ -362,11 +364,13 @@ int main()
     check("Join Game / invite (333) while at the menu -> note joined with the local link port for the menu", jd && jn.name == "HostPal" && jn.port > 0 && jn.lobby == hl &&
                                                                                                                  w.member_of(hl, A_ID),
           s2r::steam_status());
+    check("steam_joined_lobby names the joined lobby (the menu connects a pending join only while it matches)", s2r::steam_joined_lobby() == hl, s2r::steam_status());
     bool js = s2r::x0_session(2, "127.0.0.1", jn.port, why);
     check("menu connects the relay to the Steam link -> relay joined via 127.0.0.1:<link>, Steam stays in the lobby",
           js && peer_is("127.0.0.1") && s2r::x0_status().find(":" + std::to_string(jn.port) + " ") != std::string::npos && st_is("joined"), s2r::x0_status() + " | " + why);
     s2r::x0_session(0, "", 0, why);
     check("end co-op as a client -> leaves the Steam lobby", wait_for([&] { return !w.member_of(hl, A_ID) && st_is("ready"); }, 3), s2r::steam_status());
+    check("steam_joined_lobby is 0 once the link left the lobby (a pending join is dropped)", s2r::steam_joined_lobby() == 0, s2r::steam_status());
 
     notes.clear();
     bool fq = s2r::steam_find();

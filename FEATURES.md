@@ -1,4 +1,4 @@
-# NOLA: Features
+# NOLA Sandstorm: Features
 
 [← Back to the overview](README.md)
 
@@ -20,7 +20,7 @@ Every row says honestly how far it has been checked.
 | Host co-op / Join co-op in the main menu | Two new entries in the main menu. The host picks "Host co-op" and loads a world, the others pick "Join co-op". | ✅ |
 | Connect by IP address (LAN or VPN) | Join a host on your local network, or through a VPN such as Radmin. This is what almost all testing used. | ✅ |
 | Connect through Steam friends | The host opens a Steam lobby and invites a friend (overlay invite, Home key in the world). | 🧪 A Steam lobby join, leave and rejoin worked in a live test. |
-| Up to 5 players | The host plus up to four friends. | 🧪 Two players tested a lot, three players tested in shorter runs (join, leave, rejoin, damage). Four and five players: not tested yet. |
+| 2 players (more can connect) | NOLA Sandstorm is made for the host plus one friend. The host can still accept up to four friends (`maxclients`), but only 2 players are supported. | 🧪 Two players tested a lot, three players tested in shorter runs (join, leave, rejoin, damage). Four and five players: not tested yet. |
 | Join and land beside the host | A joining player is teleported next to the host as soon as the area around the host has loaded (about a second in the test, it used to take far longer). | ✅ |
 | Leave and rejoin | When someone leaves, their body disappears for the others. When they come back there is still one body, not two. | ✅ |
 | Switch between Host and Join in one session | You can go back to the menu and pick the other role without restarting the game. | ✅ |
@@ -101,7 +101,7 @@ Every row says honestly how far it has been checked.
 
 | Feature | What it does | Status |
 |---|---|---|
-| NOLA logo in the main menu | A small NOLA logo sits next to the game's logo, in the bottom corner beside the Cost of Hope badge. | ✅ |
+| NOLA Sandstorm logo in the main menu | A small NOLA Sandstorm logo sits next to the game's logo, in the bottom corner beside the Cost of Hope badge. | ✅ |
 | Menu texts in three languages | Host / Join entries and popups in English, Portuguese and Spanish. | ✅ |
 
 ## Turned off in this release

@@ -478,6 +478,7 @@ namespace s2m_quest
             double t = 0;
             std::string e;
             bool live = false;
+            double at = 0;  // now() when appended live (0 for entries read from the file)
         };
         struct ListE
         {
@@ -508,6 +509,7 @@ namespace s2m_quest
             std::optional<std::vector<std::string>> pend;
             std::optional<Id> dedAddr;
             std::optional<double> dedUntil;
+            std::optional<double> dedClk;  // boot dedupe: lowest game clock seen since the load (replays are at or before it)
             int dedN = 0;
             std::optional<double> ngAt;
             std::optional<double> rbLast;
@@ -524,6 +526,8 @@ namespace s2m_quest
             std::optional<std::string> campTag;
             std::optional<Id> rbAddr;
             std::optional<double> rbCheckAt;
+            double rbChgAt = 0;  // now() at the host pawn change
+            std::vector<std::pair<double, double>> rbClk;  // (now, game clock) samples since the pawn change
             std::optional<long long> rbSeen;
         };
 
@@ -608,6 +612,7 @@ namespace s2m_quest
             double snapAt = 0;
             bool hotIn = false;
             std::string hotKept;
+            std::optional<RwSnap> paid;  // host inventory/money when the last reward was computed
         };
 
         struct QcRow
@@ -685,6 +690,7 @@ namespace s2m_quest
             std::string forcing, mirror, busy;
             Id pawnAt = 0;
             double loadAt = -1e9;
+            bool bumped = false;  // host: epoch bumped by a reload; an empty #QB is still sent so the joiner drops old records
             int nrec = 0, nsub = 0, nok = 0, nhold = 0, nforce = 0, nrel = 0, nref = 0, nmir = 0, nerr = 0, ndefer = 0, ndup = 0;
         };
 
@@ -728,6 +734,7 @@ namespace s2m_quest
             std::optional<Qc> qc;
             std::optional<Qb> qb;
             std::optional<std::set<std::string>> qskip;
+            std::optional<std::set<std::string>> qdeny;
             std::optional<s2m_qnote::Table> qnote;
             int qrN = 0, cuVN = 0, cuIRN = 0;
             long long beat = 0;
@@ -2709,7 +2716,28 @@ namespace s2m_quest
                 return;
             }
             Qb& B = qbSt();
-            if (!qbTab(B) || host()) return;
+            if (!qbTab(B)) return;
+            if (host())
+            {
+                // Host reload (new pawn): its branch records belong to the abandoned timeline. Drop them and bump the
+                // epoch, so the joiner neither replays them (qbFind takes the oldest unused) nor keeps them in B.peer.
+                Id hp = E->pawn();
+                if (hp && hp != B.pawnAt)
+                {
+                    if (B.pawnAt)
+                    {
+                        if (!B.mine.empty() || !B.picks.empty())
+                            log(F("NOLA qbranch: o host recarregou: %d saida(s) e %d resposta(s) da linha do tempo anterior descartadas", static_cast<int>(B.mine.size()),
+                                  static_cast<int>(B.picks.size())));
+                        B.mine.clear();
+                        B.picks.clear();
+                        B.epoch += 1;
+                        B.bumped = true;
+                    }
+                    B.pawnAt = hp;
+                }
+                return;
+            }
             double t = now();
             Id pw = E->pawn();
             if (pw && pw != B.pawnAt)
@@ -2821,7 +2849,7 @@ namespace s2m_quest
             double t = now();
             qbTrim(B.mine, t);
             qbTrim(B.picks, t);
-            if (B.mine.empty() && B.picks.empty()) return "";
+            if (B.mine.empty() && B.picks.empty()) return B.bumped ? F("#QB:%lld;;", B.epoch) : std::string();
             std::vector<std::string> a, b;
             for (auto& r : B.mine)
                 a.push_back(F("%lld:%08x:%d:%d:%d", r.seq, qcHash(r.node), r.pin, r.fin ? 1 : 0, static_cast<int>(std::floor(t - r.tp))));
@@ -3149,13 +3177,23 @@ namespace s2m_quest
                 {
                     Q.dedAddr = addr;
                     Q.dedUntil = tnow + fl("qbootwin", 30);
+                    Q.dedClk.reset();
                 }
                 if (!addr || tnow < (Q.dedUntil ? *Q.dedUntil : 0))
                 {
                     qlogLoad();
+                    // A load replay repeats a step logged at or before the loaded clock. Entries after it are the
+                    // abandoned timeline (cut later by the rollback check): a step re-done now must not be dropped as
+                    // their twin. Without a pawn or a valid clock, any entry matches (as before).
+                    if (addr)
+                    {
+                        auto g = E->game_secs();
+                        if (g && *g > 0) Q.dedClk = Q.dedClk ? std::min(*Q.dedClk, *g) : *g;
+                    }
+                    const bool useClk = addr && Q.dedClk;
                     bool dup = false;
                     for (auto& x : Q.log)
-                        if (x.e == e) { dup = true; break; }
+                        if (x.e == e && (!useClk || x.t <= *Q.dedClk + 1)) { dup = true; break; }
                     if (!dup && Q.pend)
                         for (auto& x : *Q.pend)
                             if (x == e) { dup = true; break; }
@@ -3181,7 +3219,7 @@ namespace s2m_quest
                 }
                 else
                 {
-                    Q.log.push_back({gt, e, true});
+                    Q.log.push_back({gt, e, true, tnow});
                     E->append(QLOG, F("%.1f\t%s\n", gt, e.c_str()));
                 }
                 if (kind == "J" && t[2] == "-" && t[3] == "Finish")
@@ -3203,7 +3241,7 @@ namespace s2m_quest
             std::string s;
             for (auto& x : *Q.pend)
             {
-                Q.log.push_back({gt, x, true});
+                Q.log.push_back({gt, x, true, now()});
                 s += F("%.1f\t%s\n", gt, x.c_str());
             }
             E->append(QLOG, s);
@@ -3293,6 +3331,24 @@ namespace s2m_quest
                 log("NOLA quest: " + std::to_string(n) + " nos em s2c_skip.txt (ficam com o grafo local do cliente)");
             }
             return sid && S.qskip->count(*sid) > 0;
+        }
+
+        // s2c_deny.txt: host quest events a joiner never copies, live or in the catch-up, because the copy leaves the
+        // joiner stuck (first column the node SID, the rest a note). NOLA issue #117: E11_MQ03_PlayPostProcess.
+        bool qdeny(const std::optional<std::string>& sid)
+        {
+            if (!S.qdeny)
+            {
+                S.qdeny.emplace();
+                std::string text;
+                if (E->data("s2c_deny.txt", text))
+                    for (auto& ln : lines(text))
+                    {
+                        auto w = words(ln);
+                        if (!w.empty() && w[0][0] != '#') S.qdeny->insert(w[0]);
+                    }
+            }
+            return sid && fl("qdeny", 1) == 1 && S.qdeny->count(*sid) > 0;
         }
 
         const s2m_qnote::Row* qnRow(const std::optional<std::string>& sid)
@@ -3582,6 +3638,7 @@ namespace s2m_quest
                 }
             }
             if (qpSkipI(sid)) return ret(-1, std::string("ja rodou no grafo do cliente (qpick): pulado"));
+            if (qdeny(sid)) return ret(-1, std::string("efeito que prende o cliente: nao copiado (s2c_deny)"));
             if (qskip(sid) && !(live && fl("qskipcatch", 1) == 1)) return ret(-1, std::string("no vivo no cliente (s2c_skip)"));
             bool cp = copyKind(kind);
             if (cp)
@@ -3874,24 +3931,40 @@ namespace s2m_quest
                 {
                     Q.rbAddr = addr;
                     Q.rbCheckAt = t + 12;
+                    Q.rbChgAt = t;
+                    Q.rbClk.clear();
                 }
                 SQ().rbAddrKnown = true;
                 SQ().rbCheckPending = Q.rbCheckAt.has_value();
+                if (Q.rbCheckAt)
+                {
+                    auto g = E->game_secs();
+                    if (g && *g > 0 && Q.rbClk.size() < 1000) Q.rbClk.push_back({t, *g});
+                }
                 if (Q.rbCheckAt && t >= *Q.rbCheckAt)
                 {
                     Q.rbCheckAt.reset();
                     SQ().rbCheckPending = false;
                     qlogLoad();
                     auto gs = E->game_secs();
+                    // Cut at the loaded save's clock, not the clock 12 s later: the lowest clock sampled since the pawn
+                    // change. A sample lower than the current clock minus the real time since it was taken cannot be a
+                    // clock running 1:1 from the save (a transient value during the load), so it is ignored.
+                    double cut = gs ? *gs : 0;
+                    if (gs && *gs > 0)
+                        for (auto& [st, sg] : Q.rbClk)
+                            if (sg >= *gs - (t - st) - 2 && sg < cut) cut = sg;
+                    Q.rbClk.clear();
+                    // Only entries from before the pawn change can be the abandoned timeline; later ones are new.
                     double newest = 0;
                     for (auto& x : Q.log)
-                        if (x.t > newest) newest = x.t;
-                    if (gs && *gs > 0 && newest > *gs + 1)
+                        if (x.at < Q.rbChgAt && x.t > newest) newest = x.t;
+                    if (gs && *gs > 0 && newest > cut + 1)
                     {
-                        double gt = *gs;
+                        double gt = cut;
                         std::vector<LogE> keep;
                         for (auto& x : Q.log)
-                            if (x.t <= gt) keep.push_back(x);
+                            if (x.at >= Q.rbChgAt || x.t <= gt + 1) keep.push_back(x);
                         log(F("NOLA quest: pawn novo do host e relogio %.0f s atras do log (%.0f s): %d eventos descartados", gt, newest, static_cast<int>(Q.log.size() - keep.size())));
                         Q.log = keep;
                         qlogRewrite();
@@ -4954,31 +5027,46 @@ namespace s2m_quest
                     R.snaps.push_back({t, iv.items, iv.money});
                     while (R.snaps.size() > 8) R.snaps.erase(R.snaps.begin());
                 }
-                for (size_t i = R.pend.size(); i-- > 0;)
+                // Due finishes oldest first; each later one only counts what the earlier payouts did not (R.paid),
+                // so two finishes with overlapping 6 s windows do not send the same gain twice.
+                std::vector<RwPend> due, rest;
+                for (auto& p : R.pend)
                 {
-                    RwPend p = R.pend[i];
-                    if (t - p.at >= 3)
+                    if (t - p.at >= 3) due.push_back(p);
+                    else rest.push_back(p);
+                }
+                if (!due.empty()) R.pend = std::move(rest);
+                for (auto& p : due)
+                {
+                    const RwSnap* base = nullptr;
+                    for (auto& s : R.snaps)
+                        if (s.t <= p.at - 6) base = &s;
+                    if (!base && !R.snaps.empty()) base = &R.snaps[0];
+                    if (base)
                     {
-                        R.pend.erase(R.pend.begin() + static_cast<long>(i));
-                        const RwSnap* base = nullptr;
-                        for (auto& s : R.snaps)
-                            if (s.t <= p.at - 6) base = &s;
-                        if (!base && !R.snaps.empty()) base = &R.snaps[0];
-                        if (base)
+                        Inv iv = E->inv_snap(pw);
+                        RwSnap eff = *base;
+                        if (R.paid && R.paid->t > base->t)
                         {
-                            Inv iv = E->inv_snap(pw);
-                            std::string items = invDelta(base->items, iv.items);
-                            long long dm = static_cast<long long>(std::floor((iv.money - base->money) + 0.5));
-                            if (dm < 0) dm = 0;
-                            if (dm == 0 && items.empty()) log("NOLA reward: missao " + p.q + " terminou sem ganho no host; nada enviado");
-                            else
+                            for (auto& [s, n] : R.paid->items)
                             {
-                                R.seq += 1;
-                                std::string e = F("%lld;%s;%lld;%s", R.seq, p.q.c_str(), dm, items.c_str());
-                                R.out.push_back({e, t + fl("resend", 6)});
-                                log(F("NOLA reward: missao %s terminou; ganho do host desde %.0f s antes: dinheiro +%lld, itens %s -> enviado ao cliente", p.q.c_str(), p.at - base->t, dm,
-                                      items.empty() ? "-" : items.c_str()));
+                                int& c = eff.items[s];
+                                c = std::max(c, n);
                             }
+                            eff.money = std::max(eff.money, R.paid->money);
+                        }
+                        R.paid = RwSnap{t, iv.items, iv.money};
+                        std::string items = invDelta(eff.items, iv.items);
+                        long long dm = static_cast<long long>(std::floor((iv.money - eff.money) + 0.5));
+                        if (dm < 0) dm = 0;
+                        if (dm == 0 && items.empty()) log("NOLA reward: missao " + p.q + " terminou sem ganho no host; nada enviado");
+                        else
+                        {
+                            R.seq += 1;
+                            std::string e = F("%lld;%s;%lld;%s", R.seq, p.q.c_str(), dm, items.c_str());
+                            R.out.push_back({e, t + fl("resend", 6)});
+                            log(F("NOLA reward: missao %s terminou; ganho do host desde %.0f s antes: dinheiro +%lld, itens %s -> enviado ao cliente", p.q.c_str(), p.at - base->t, dm,
+                                  items.empty() ? "-" : items.c_str()));
                         }
                     }
                 }

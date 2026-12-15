@@ -350,6 +350,7 @@ private:
     void slMineAns(int v, char ans, double now);
     void hcGiveBack(const std::string& why, const std::string* only);
     void hcAdopt(const std::string& rest);
+    void hcSet(const std::string& k, const Val& v);
 
     Env& env_;
     Peer peer_;
@@ -359,6 +360,7 @@ private:
     Em em_;
     Sl sl_;
     Hc hc_;
+    std::string hcSetting_;  // key hcSet is writing: onFlagChanged ignores the module's own writes
     Np np_;
     std::optional<double> gameSecs_, gtod_, wtod_;
     std::optional<int> wxCache_;

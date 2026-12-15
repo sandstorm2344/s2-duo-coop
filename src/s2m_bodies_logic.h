@@ -2134,6 +2134,13 @@ namespace m01::lg
         return dx * dx + dy * dy < r * r;
     }
 
+    // a spawn request still pending win s after it was asked, whether or not pup_spawn ran since (far mode, no snapshot,
+    // parked target): the caller drops it so spawn_pending()/adopt_pending() do not stay true for as long as that lasts
+    inline bool pend_stale(bool pending, std::optional<double> asked, double now, double win)
+    {
+        return pending && asked && now - *asked >= win;
+    }
+
     inline bool spawn_turn(int me, const bool* spawning, int n)
     {
         for (int v = 0; v < n; ++v)

@@ -52,6 +52,13 @@ namespace lsh
         return Why::hold;
     }
 
+    // A world load the player started (quickload F8, the load menu) while the client is already in the host's
+    // session, as opposed to one the mod started through load_last_save (s2m_ls_before_load marks those).
+    inline bool self_load(const Gate& g, bool modLoadPending)
+    {
+        return g.client && g.relay && g.joined && g.loadDelegate && g.loadBegan && !modLoadPending;
+    }
+
     inline bool strip_wanted(const Gate& g, int64_t flag)
     {
         return flag == 1 && g.loadDelegate && g.loadBegan && g.code == 0 && g.rawNum >= 1024 && s2m_savefile::known_version(g.rawHead);

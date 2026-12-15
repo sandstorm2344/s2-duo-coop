@@ -1,10 +1,10 @@
-# NOLA: Settings (flags)
+# NOLA Sandstorm: Settings (flags)
 
 [← Back to the overview](README.md)
 
-NOLA keeps its settings in one small text file. You can open it, switch features off, or change a few numbers (like how long you can bleed out). This page explains the settings that are safe and useful for players.
+NOLA Sandstorm keeps its settings in one small text file. You can open it, switch features off, or change a few numbers (like how long you can bleed out). This page explains the settings that are safe and useful for players.
 
-You never have to touch this file to play. The defaults are the ones NOLA was tested with.
+You never have to touch this file to play. The defaults are the ones NOLA Sandstorm was tested with.
 
 ## The settings file
 
@@ -24,7 +24,7 @@ You never have to touch this file to play. The defaults are the ones NOLA was te
 
 Mostly it does not matter, because **the host decides**. These settings are sent from the host to everyone who joins, and they **follow the host automatically** while you are in the host's game. They are marked with 🔗 in the tables below. Your own value comes back when you leave the session. So for a 🔗 setting you only need to change it on the **host's** PC.
 
-For the settings without 🔗, each PC uses its own file. Most of them only matter on one side (for example the connection lines are for the player who joins by IP). If you are not sure, the simplest safe rule is: **everybody uses the same file and the same NOLA version.**
+For the settings without 🔗, each PC uses its own file. Most of them only matter on one side (for example the connection lines are for the player who joins by IP). If you are not sure, the simplest safe rule is: **everybody uses the same file and the same NOLA Sandstorm version.**
 
 For this to work, `hostcfg` must stay on (see "Don't change" below).
 
@@ -74,6 +74,7 @@ For this to work, `hostcfg` must stay on (see "Don't change" below).
 | `choice` 🔗 | `1` | Story choices stay with the host. A joiner who tries one is stopped and follows the host's choice, so nobody ends up on another path. | Joiners can make story choices that the host did not pick, and the players can split onto different paths. |
 | `lead` 🔗 | `1` | ⚠️ When one player starts a story conversation or scene, the other player follows it and cannot start a different story conversation at the same time. | Both players can start story conversations at the same time, which can leave the story in different places. |
 | `ldblk` 🔗 | `1` | While one player is in a story conversation, the other player cannot talk to people nearby. Traders stay free. Needs `lead=1`. | The other player can talk to other people during your conversation. |
+| `ldhostq` | `1` | Joiners: a story dialog that only the host's game can move on (every answer belongs to a host mission) closes on your PC with a short note, instead of leaving you stuck in the answer menu. The host has the conversation. | You can get stuck in a story dialog's answers until you restart the game. |
 | `qcatch` | `1` | If one player is behind in a mission, the missing steps are completed for them after a short wait. | A player who is behind stays behind. |
 | `qshare` 🔗 | `1` | A quest item picked up by one player is given to the other players too (once, no copies). | Only the player who picked it up gets the quest item. |
 | `qdrop` | `1` | Drop a quest item by holding **D** on it in the inventory. | You cannot drop quest items. |
@@ -86,8 +87,9 @@ For this to work, `hostcfg` must stay on (see "Don't change" below).
 | Setting | Default | What it does | What happens if you turn it off |
 |---|---|---|---|
 | `coopsaves` | `1` | ⚠️ Co-op games are saved in their own place, so your normal solo saves are not touched. | Co-op would use your normal save slots, so a co-op game can end up mixed with your solo saves. Please don't. |
-| `csaveseed` | `1` | The first time co-op opens an empty co-op save folder, NOLA copies your normal saves into it once, so campaigns from before v1.3.1 show in co-op. Your normal saves are not changed. | Old co-op campaigns saved before v1.3.1 stay only in the normal save folder and don't show in co-op. |
+| `csaveseed` | `1` | The first time co-op opens an empty co-op save folder, NOLA Sandstorm copies your normal saves into it once, so campaigns from before v1.3.1 show in co-op. Your normal saves are not changed. | Old co-op campaigns saved before v1.3.1 stay only in the normal save folder and don't show in co-op. |
 | `csave`, `csmenu`, `csexit`, `cswc` | `1` | ⚠️ **Don't change.** Part of the co-op save system, and the fix for the false "corrupt save" popup. | Saving in co-op can go wrong, and the false "file is corrupted" popup can come back. |
+| `n7guard` | `1` | Joiners: if you load one of your own saves while you are in the host's game (for example with the quickload key **F8**), you keep the character you had a moment before: items, money and worn gear. Loads that follow the host are not affected. | An old save of yours can replace your current gear and weapons. |
 | `n7` 🔗 | `1` | ⚠️ **Don't change.** This is how a joiner keeps their own character (gear, health, quick slots) in the host's world. | Joiners may not keep their own character. |
 | `sxjoin`, `wsplice`, `wspair`, `wstrip`, `wspos`, `wpkg` | `1` | ⚠️ **Don't change.** These put the joiner's character into the host's world when they join. | Joining can fail or leave you with the wrong character. |
 
@@ -119,20 +121,20 @@ For this to work, `hostcfg` must stay on (see "Don't change" below).
 | Setting | Default | What it does | What happens if you turn it off |
 |---|---|---|---|
 | `lsgate`, `lshold` | `1` | ⚠️ **Don't change.** A joiner waits on the loading screen until the host's world is ready. | The joiner no longer waits for the host's world, and joining can go wrong. |
-| `uitut` | `1` | NOLA's session messages (someone joined, someone left, connection lost) show in the game's tutorial-style box. | The messages stop using that box. |
+| `uitut` | `1` | NOLA Sandstorm's session messages (someone joined, someone left, connection lost) show in the game's tutorial-style box. | The messages stop using that box. |
 
 ## Menu and look
 
 | Setting | Default | What it does | What happens if you turn it off |
 |---|---|---|---|
-| `nolatitle` | `1` | The small NOLA logo in the main menu. | The logo is hidden. |
+| `nolatitle` | `1` | The small NOLA Sandstorm logo in the main menu. | The logo is hidden. |
 | `nolatitleimg` | `1` | The picture of the logo. | The logo is hidden (same as `nolatitle=0`). |
 
 ## If something goes wrong
 
 - **Put your backup back.** Close the game and copy your `flags_backup.txt` over `flags.txt`.
-- **Or reinstall.** Run `NOLA-Setup.exe` again. It writes a fresh `flags.txt` with the defaults. Your saves are not touched.
-- **Still stuck?** [Open an issue](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/new) and tell us which line you changed. Please see the [README](README.md) for what to include.
+- **Or reinstall.** Run `install.bat` again. It writes a fresh `flags.txt` with the defaults. Your saves are not touched.
+- **Still stuck?** Press **Ctrl+F10** in the game, run `collect_logs.bat` and send the zip (see the [README](README.md#when-something-goes-wrong-while-playing)). Tell us which line you changed.
 
 ---
 

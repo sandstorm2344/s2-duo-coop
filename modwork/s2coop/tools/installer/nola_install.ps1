@@ -1,4 +1,4 @@
-# NOLA - No One Left Alone: installer and uninstaller.
+# NOLA Sandstorm (fork of NOLA - No One Left Alone): installer and uninstaller.
 #
 # This is a plain text script on purpose, so anyone can read what it does
 # before running it. It downloads nothing and runs nothing hidden. Every file
@@ -58,7 +58,7 @@ $ClientPort = 7778
 $DefaultBridge = 'C:\nola_bridge'
 
 # The package layout: this script, and next to it the "files" folder that holds
-# exactly what NOLA-Manual.zip holds (game\..., C\nola_bridge\flags.txt,
+# exactly what NOLA-Sandstorm-Manual.zip holds (game\..., C\nola_bridge\flags.txt,
 # if-missing\... and CHECKSUMS.txt).
 $ScriptPath = $MyInvocation.MyCommand.Path
 $FilesDir = Join-Path $PSScriptRoot 'files'
@@ -136,9 +136,30 @@ function PayloadFiles([string]$prefix) {
 $Journal = $null
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
+# A read-only file cannot be overwritten or deleted. Backup copies keep the
+# attribute of the original (so uninstall puts it back as it was), so they are
+# made writable again before the backup folder is deleted.
+function Clear-ReadOnly([string]$path) {
+    $a = [System.IO.File]::GetAttributes($path)
+    if ($a -band [System.IO.FileAttributes]::ReadOnly) {
+        [System.IO.File]::SetAttributes($path, ($a -band (-bnot [System.IO.FileAttributes]::ReadOnly)))
+    }
+}
+
+function Clear-ReadOnlyTree([string]$dir) {
+    foreach ($f in [System.IO.Directory]::GetFiles($dir, '*', [System.IO.SearchOption]::AllDirectories)) { Clear-ReadOnly $f }
+}
+
 function Journal-Begin([string]$dir) {
     $script:Journal = @{ Dir = $dir; State = (Join-Path $dir 'state.txt'); Seen = @{}; Counter = 0 }
-    [void][System.IO.Directory]::CreateDirectory((Join-Path $dir 'files'))
+    $filesDir = Join-Path $dir 'files'
+    # Backup copies without a journal (left by a cleanup that failed part-way)
+    # cannot be restored by anything: remove them so the new backups start clean.
+    if (-not [System.IO.File]::Exists($Journal.State) -and [System.IO.Directory]::Exists($filesDir)) {
+        Clear-ReadOnlyTree $filesDir
+        [System.IO.Directory]::Delete($filesDir, $true)
+    }
+    [void][System.IO.Directory]::CreateDirectory($filesDir)
     if (-not [System.IO.File]::Exists($Journal.State)) {
         [System.IO.File]::WriteAllText($Journal.State, "NOLA-JOURNAL 1`n", [System.Text.Encoding]::ASCII)
     }
@@ -157,8 +178,13 @@ function Journal-Touch([string]$path) {
     if ([System.IO.File]::Exists($path)) {
         $Journal.Counter++
         $name = '{0:D5}' -f $Journal.Counter
-        [System.IO.File]::Copy($path, (Join-Path (Join-Path $Journal.Dir 'files') $name), $true)
+        $bak = Join-Path (Join-Path $Journal.Dir 'files') $name
+        if ([System.IO.File]::Exists($bak)) { Clear-ReadOnly $bak }
+        [System.IO.File]::Copy($path, $bak, $true)
         Journal-Add ("F`t" + $path + "`t" + $name)
+        # The original is safe in the backup (with its attributes): a read-only
+        # original must become writable so it can be replaced or removed.
+        Clear-ReadOnly $path
     }
     else { Journal-Add ("F`t" + $path + "`t-") }
 }
@@ -341,7 +367,7 @@ function PickNet {
     if ($n.Length -gt 0 -and $n -ne 'steam' -and $n -ne 'ip') { Fail '-Net must be steam or ip' }
     if ($n.Length -eq 0 -and $Yes) { $n = 'steam' }
     while ($n -ne 'steam' -and $n -ne 'ip') {
-        Say 'How do the PCs connect? NOLA takes up to five players: the host plus four friends.'
+        Say 'How do the PCs connect? NOLA Sandstorm is made for 2 players: the host plus one friend.'
         Say '1) Steam friends (default): the host invites friends in game; no IP, VPN or firewall rule'
         Say '2) IP address: LAN or VPN; you type the IP addresses of the PCs that may host'
         $c = (Ask 'Choose 1 or 2 (Enter = 1): ').ToLowerInvariant()
@@ -563,12 +589,12 @@ function Install {
 
     # An earlier install is undone first, so its backup keeps the true originals.
     if ([System.IO.File]::Exists((Join-Path (BackupDir $g) 'state.txt'))) {
-        Say 'An earlier NOLA install was found: restoring the original files first.'
-        [void](Uninstall-From (BackupDir $g))
+        Say 'An earlier NOLA or NOLA Sandstorm install was found: restoring the original files first.'
+        [void](Uninstall-From (BackupDir $g) $g)
     }
     if ([System.IO.File]::Exists((Join-Path (OldBackupDir $g) 'state.txt'))) {
         Say 'An install from before the NOLA rename was found: restoring the original files first.'
-        [void](Uninstall-From (OldBackupDir $g))
+        [void](Uninstall-From (OldBackupDir $g) $g)
     }
 
     Journal-Begin (BackupDir $g)
@@ -636,10 +662,24 @@ function Install {
 # ---------------------------------------------------------------------------
 # Uninstall: undo the journal, newest change first
 # ---------------------------------------------------------------------------
-function Uninstall-From([string]$bdir) {
+function Uninstall-From([string]$bdir, [string]$game) {
     $state = Join-Path $bdir 'state.txt'
     if (-not [System.IO.File]::Exists($state)) { return 1 }
     $rows = Journal-Read $state
+    # The journal lives inside the game folder and moves with it (for example
+    # Steam's "Move install folder"). Its paths were written for the folder the
+    # install was made in: point the ones inside that folder to where it is now.
+    $from = ''
+    foreach ($r in $rows) { if ($r[0] -eq 'M' -and $r[1] -eq 'game' -and $r.Count -gt 2) { $from = $r[2].TrimEnd('\') } }
+    $to = $game.TrimEnd('\')
+    if ($from.Length -gt 0 -and $to.Length -gt 0 -and -not [string]::Equals($from, $to, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Say ('The game folder has moved since that install (from ' + $from + ' to ' + $to + '): its backup is applied to the new folder.')
+        foreach ($r in $rows) {
+            if (($r[0] -eq 'F' -or $r[0] -eq 'D') -and $r.Count -gt 1 -and $r[1].StartsWith($from + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $r[1] = $to + $r[1].Substring($from.Length)
+            }
+        }
+    }
     $restored = 0
     $removed = 0
     for ($i = $rows.Count - 1; $i -ge 0; $i--) {
@@ -663,6 +703,12 @@ function Uninstall-From([string]$bdir) {
         }
         elseif ($r[0] -eq 'W') { FirewallRemove $r[1] }
     }
+    # Backup copies may be read-only (they keep the original's attributes).
+    # The copies go first and state.txt last, so a failed cleanup never leaves
+    # backups without the journal that describes them.
+    Clear-ReadOnlyTree $bdir
+    $bfiles = Join-Path $bdir 'files'
+    if ([System.IO.Directory]::Exists($bfiles)) { [System.IO.Directory]::Delete($bfiles, $true) }
     [System.IO.Directory]::Delete($bdir, $true)
     Say ('Backup replayed: ' + $restored + ' files restored, ' + $removed + ' files removed')
     return 0
@@ -674,7 +720,7 @@ function Uninstall {
     $old = Join-Path (OldBackupDir $g) 'state.txt'
     $new = Join-Path (BackupDir $g) 'state.txt'
     if (-not [System.IO.File]::Exists($old) -and -not [System.IO.File]::Exists($new)) {
-        Say ('No NOLA install journal found in ' + (Win64 $g) + ': nothing to uninstall.')
+        Say ('No NOLA Sandstorm install journal found in ' + (Win64 $g) + ': nothing to uninstall.')
         return 1
     }
 
@@ -697,9 +743,9 @@ function Uninstall {
     $rc1 = 1
     $rc2 = 1
     # Replay the newest install first. Its backup may contain the older mod files.
-    if ([System.IO.File]::Exists($new)) { $rc2 = Uninstall-From (BackupDir $g) }
-    if ([System.IO.File]::Exists($old)) { $rc1 = Uninstall-From (OldBackupDir $g) }
-    if ($rc1 -ne 0 -and $rc2 -ne 0) { Say ('No NOLA install journal found in ' + (Win64 $g) + ': nothing to uninstall.'); return 1 }
+    if ([System.IO.File]::Exists($new)) { $rc2 = Uninstall-From (BackupDir $g) $g }
+    if ([System.IO.File]::Exists($old)) { $rc1 = Uninstall-From (OldBackupDir $g) $g }
+    if ($rc1 -ne 0 -and $rc2 -ne 0) { Say ('No NOLA Sandstorm install journal found in ' + (Win64 $g) + ': nothing to uninstall.'); return 1 }
 
     $ueMods = Join-Path (Win64 $g) 'ue4ss\Mods'
     $remaining = @()
@@ -716,7 +762,7 @@ function Uninstall {
         }
     }
     if ($remaining.Count -gt 0) {
-        Say 'NOLA files remain after restoring the backups. An earlier manual installation may still be present:'
+        Say 'NOLA Sandstorm files remain after restoring the backups. An earlier manual installation may still be present:'
         foreach ($file in $remaining) { Say ('  ' + $file) }
         Say 'See the manual uninstall instructions to remove those files.'
         return 1
@@ -726,13 +772,71 @@ function Uninstall {
 }
 
 # ---------------------------------------------------------------------------
+# Collect logs: one zip on the Desktop with everything we need to fix a bug
+# ---------------------------------------------------------------------------
+# Takes the bug reports (Ctrl+F10 in the game) and the last session logs from
+# the mod folder (both are already masked: no IP addresses, Steam ids, user or
+# PC names), plus the text files of the game's newest crash reports with the
+# user and PC names masked. Memory dumps are not taken. Nothing is sent
+# anywhere: you send the zip yourself.
+function Mask-Text([string]$t) {
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME)) {
+        if ($v -and $v.Length -ge 3) { $t = $t -ireplace [regex]::Escape($v), '<masked>' }
+    }
+    return $t
+}
+
+function Collect {
+    $br = $script:Bridge
+    if (-not $br) { $br = $env:S2_BRIDGE }
+    if (-not $br) { $br = $DefaultBridge }
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $name = 'NOLA-Sandstorm-logs-' + $stamp
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) $name
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $n = 0
+    foreach ($sub in @('reports', 'logs')) {
+        $src = Join-Path $br $sub
+        if (-not (Test-Path $src)) { continue }
+        $dst = Join-Path $tmp $sub
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        foreach ($f in (Get-ChildItem $src -File)) { Copy-Item $f.FullName $dst; $n++ }
+    }
+    $crash = Join-Path $env:LOCALAPPDATA 'Stalker2\Saved\Crashes'
+    if (Test-Path $crash) {
+        foreach ($d in (Get-ChildItem $crash -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 3)) {
+            $dst = Join-Path (Join-Path $tmp 'crashes') $d.Name
+            New-Item -ItemType Directory -Force $dst | Out-Null
+            foreach ($f in (Get-ChildItem $d.FullName -File | Where-Object { @('.xml', '.log', '.txt', '.json') -contains $_.Extension.ToLowerInvariant() -or $_.Name -like '*.runtime-xml' })) {
+                $t = [System.IO.File]::ReadAllText($f.FullName)
+                [System.IO.File]::WriteAllText((Join-Path $dst $f.Name), (Mask-Text $t))
+                $n++
+            }
+        }
+    }
+    if ($n -eq 0) {
+        Remove-Item -Recurse -Force $tmp
+        Say ('No reports or logs found in ' + $br + ' and no game crash reports. Play a co-op session first, and press Ctrl+F10 in the game when something goes wrong.')
+        return 1
+    }
+    $desk = [Environment]::GetFolderPath('Desktop')
+    $zip = Join-Path $desk ($name + '.zip')
+    Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $zip -Force
+    Remove-Item -Recurse -Force $tmp
+    Say ('[ok] ' + $n + ' files collected into ' + $zip)
+    Say 'Send that zip to whoever is fixing the bug. Both players should run this after a co-op bug.'
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Start
 # ---------------------------------------------------------------------------
 function Run {
     $script:Game = $script:Game.Trim('"').TrimEnd('\')
     $script:Steam = $Steam.TrimEnd('\')
+    if ($Action.ToLowerInvariant() -eq 'collect') { return Collect }
     Load-Payload
-    Say ('=== NOLA setup ' + $NolaVersion + ' ===')
+    Say ('=== NOLA Sandstorm setup ' + $NolaVersion + ' ===')
     $verb = $Action.ToLowerInvariant()
     if ($verb -eq 'find') {
         $g = FindGame
@@ -748,7 +852,7 @@ function Run {
     }
     if ($verb -eq 'uninstall') { return Uninstall }
     if ($verb -eq 'install') { return Install }
-    Fail ('unknown -Action: ' + $Action + ' (use install, uninstall or find)')
+    Fail ('unknown -Action: ' + $Action + ' (use install, uninstall, collect or find)')
 }
 
 $rc = 1

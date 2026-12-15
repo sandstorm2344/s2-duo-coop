@@ -1,5 +1,5 @@
 @echo off
-rem NOLA - No One Left Alone: install.
+rem NOLA Sandstorm (fork of NOLA - No One Left Alone): install.
 rem This only starts nola_install.ps1 (next to this file) with PowerShell.
 rem Open nola_install.ps1 in Notepad to read everything it does.
 rem It installs the files from the "files" folder next to it and keeps a backup

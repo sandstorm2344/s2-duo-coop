@@ -1,4 +1,5 @@
 #include "s2m_save.h"
+#include "s2m_worn.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -102,6 +103,12 @@ struct World : Env
     std::string wpFile, wpCid;
     int wpKh = -1, wpHs = -1;
     std::string wspSt = "none", wspD = "-";
+    // n7guard: player-started loads (-1: not tracked, the guard stays off) and the pawn's gear slots. Worn items are not in
+    // inv (itemCount reads 0 for them, as in the game) and equip only takes an item from the backpack.
+    int selfN = -1;
+    bool wornOk = false;
+    std::map<int, std::string> wornSlots;
+    std::set<std::string> failBin;
 
     std::string mask(std::string s)
     {
@@ -146,7 +153,11 @@ struct World : Env
         for (char c : text) { if (c == '\n') d += '\r'; d += c; }
         return rawWrite(br(name), d);
     }
-    bool writeBin(const std::string& name, const std::string& bytes) override { return rawWrite(br(name), bytes); }
+    bool writeBin(const std::string& name, const std::string& bytes) override
+    {
+        if (failBin.count(name)) { stub("writeBin " + name + " -> falhou"); return false; }
+        return rawWrite(br(name), bytes);
+    }
     bool readAbs(const std::string& path, std::string& o, bool bin) override
     {
         std::string d;
@@ -292,6 +303,34 @@ struct World : Env
     {
         guid = loadGuid;
         return loadN;
+    }
+    int selfLoads() override { return selfN; }
+    bool worn(Id, std::string& o) override
+    {
+        o.clear();
+        if (!wornOk) return false;
+        o = s2m_worn::str(wornSlots);
+        return true;
+    }
+    bool unequip(Id, int slot, std::string& err) override
+    {
+        auto it = wornSlots.find(slot);
+        if (it == wornSlots.end()) { stub("unequip " + std::to_string(slot) + " -> vazio"); err = "slot vazio"; return false; }
+        stub("unequip " + std::to_string(slot) + " " + it->second);
+        inv[it->second] += 1;
+        wornSlots.erase(it);
+        return true;
+    }
+    bool equip(Id, const std::string& sid, int slot, std::string& err) override
+    {
+        stub("equip " + std::to_string(slot) + " " + sid);
+        auto it = inv.find(sid);
+        if (it == inv.end() || it->second <= 0) { err = "nao esta na mochila"; return false; }
+        if (--it->second <= 0) inv.erase(it);
+        auto old = wornSlots.find(slot);
+        if (old != wornSlots.end()) inv[old->second] += 1;
+        wornSlots[slot] = sid;
+        return true;
     }
     bool part(const char* tag, std::string& o) override
     {
@@ -441,6 +480,16 @@ int main(int argc, char** argv)
         else if (c == "hld") { logf << "OUT HLD=" << n7HL() << "\n"; }
         else if (c == "hsv") { logf << "OUT HSV=" << n7HS() << "\n"; }
         else if (c == "follow") n7Follow();
+        else if (c == "selfloads") is >> w.selfN;
+        else if (c == "worn") { int s; std::string sid; is >> s >> sid; w.wornOk = true; if (sid == "-") w.wornSlots.erase(s); else w.wornSlots[s] = sid; }
+        else if (c == "wornclear") w.wornSlots.clear();
+        else if (c == "failbin") { std::string n; is >> n; w.failBin.insert(n); }
+        else if (c == "state")
+        {
+            std::string iv;
+            for (auto& kv : w.inv) { if (!iv.empty()) iv += ","; iv += kv.first + ":" + std::to_string(kv.second); }
+            logf << "STATE inv=" << iv << " worn=" << s2m_worn::str(w.wornSlots) << " money=" << (long long)w.cash << "\n";
+        }
         else if (c == "ticks")
         {
             int n; double dt;

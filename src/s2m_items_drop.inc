@@ -135,6 +135,14 @@ std::vector<s2x_is::Inst> dNew(Obj pw, const DClaim& C, bool& ok)
 
 bool dFar(Obj o, V3& q) { return E().loc(o, q) && std::fabs(q.x) + std::fabs(q.y) > 1000; }
 double dDist(const V3& a, const V3& b) { return std::sqrt(sq(a.x - b.x) + sq(a.y - b.y) + sq(a.z - b.z)); }
+// NOLA issue #118: count() leaves out the gear slots, so an item dragged from a slot onto the ground lowered no count
+// and the drop was never seen. Drop detection counts bag + slots (equipping or unequipping keeps the sum).
+Counts dWorn(Obj pw)
+{
+    Counts w;
+    if (F("idropworn", 1) == 1) E().wornCounts(pw, w);
+    return w;
+}
 bool dCount(Obj pw, const std::string& sid, long long& n)
 {
     n = 0;
@@ -168,17 +176,19 @@ std::string dropHostAdd(int owner, long long seq, const std::string& tok, const 
     e.st = st;
     e.t = NOW();
     if (auto g = E().gameSecs()) e.gs = *g;
+    // full: refuse the new drop (it stays local) instead of evicting the oldest entry, which every PC would take for a
+    // pick-up and hide (the dropper's real item included)
+    long long mx = std::max<long long>(1, FI("idropmax", 60));
+    if ((long long)D.ents.size() >= mx)
+    {
+        LOG(sf("NOLA idrop: registry full (%lld), %s x%lld not shared", mx, sid.c_str(), n));
+        return std::string();
+    }
     D.ents.push_back(e);
     D.ever = true;
     D.nReg += 1;
     LOG(sf("NOLA idrop: registry +%s owner=%d %s x%lld at %.0f,%.0f,%.0f %s (total %d)", id.c_str(), owner, sid.c_str(), n, x, y, z, mesh.c_str(), (int)D.ents.size()));
     if (!st.empty()) LOG("NOLA istate: drop " + id + " carries state " + st);
-    long long mx = FI("idropmax", 60);
-    while ((long long)D.ents.size() > mx)
-    {
-        LOG("NOLA idrop: registry full, oldest entry " + D.ents.front().id + " dropped");
-        D.ents.erase(D.ents.begin());
-    }
     return id;
 }
 void dropClear(const char* why)
@@ -225,6 +235,28 @@ void dropRegister(DPre& p, double now)
     else LOG(sf("NOLA idrop: local drop #%lld %s x%lld at %.0f,%.0f,%.0f %s sent to the host", L.seq, L.sid.c_str(), L.n, L.p.x, L.p.y, L.p.z, L.mesh.c_str()));
     D.loc.push_back(L);
 }
+// The count decrease can hold more than the drop: D.base only rises while a window is open, so an item used, sold or
+// stored since then counts too, and the picker would get it on top. The ground container is the truth: register what it
+// holds (at most the whole decrease of that SID). Unreadable or empty: the count decrease stands.
+void dropCap(DPre& c)
+{
+    if (dArt(c.sid)) return;
+    bool ok = false;
+    long long gn = 0;
+    for (auto& gi : isRead(c.o, 2, ok))
+        if (gi.st.sid == c.sid) gn += gi.n;
+    if (!ok || gn <= 0 || gn == c.n) return;
+    long long m = std::min<long long>(gn, c.cap > 0 ? c.cap : c.n);
+    if (m == c.n) return;
+    LOG(sf("NOLA idrop: %s count drop says x%lld, the ground item holds %lld: registered x%lld", c.sid.c_str(), c.n, gn, m));
+    c.n = m;
+    std::vector<s2x_is::IState> v;
+    if (!c.st.empty() && s2x_is::decList(c.st, v) && (long long)v.size() > m)
+    {
+        v.resize((size_t)m);
+        c.st = s2x_is::encList(v);
+    }
+}
 void dropPre(double now)
 {
     Drop& D = S().drop;
@@ -250,6 +282,7 @@ void dropPre(double now)
             p.p = q;
             DPre c = p;
             D.pre.erase(D.pre.begin() + (long)i);
+            dropCap(c);
             dropRegister(c, now);
         }
     }
@@ -292,7 +325,9 @@ void dropScan(Obj pw, double now)
         if (now - D.baseAt >= F("idropbase", 1.5))
         {
             D.baseAt = now;
-            for (auto& kv : countAll(pw))
+            Counts all = countAll(pw);
+            for (auto& kv : dWorn(pw)) all[kv.first] += kv.second;
+            for (auto& kv : all)
             {
                 long long& b = D.base[kv.first];
                 if (kv.second > b) b = kv.second;
@@ -354,6 +389,7 @@ void dropScan(Obj pw, double now)
         long long dec, cur;
     };
     std::vector<Pick> picks;
+    const Counts worn = dWorn(pw);
     for (size_t i = 0; i < cds.size(); ++i)
     {
         auto& tab = cds[i].art ? D.c2s : D.m2s;
@@ -367,6 +403,7 @@ void dropScan(Obj pw, double now)
                 if (qs(s)) continue;
                 long long cur = 0;
                 if (!dCount(pw, s, cur)) continue;
+                cur += g0(worn, s);
                 long long dec = g0(D.base, s) - cur;
                 if (dec > best.dec) best = Pick{i, s, dec, cur};
             }
@@ -406,6 +443,7 @@ void dropScan(Obj pw, double now)
             p.sid = pk.sid;
             p.mesh = c.mesh;
             p.n = n;
+            p.cap = total;
             p.p = c.q;
             p.since = now;
             p.born = now;
@@ -1226,6 +1264,23 @@ void dropTick()
     }
     if (wk != D.wk)
     {
+        if (!D.wk.empty())
+        {
+            // a pick-up still waiting for its correction (idropfix, or the host's verdict) belongs to the old world: settled
+            // against the loaded inventory it would add or remove items. Count samples of the old world go too.
+            int np = 0;
+            for (size_t i = D.cl.size(); i-- > 0;)
+                if (!D.cl[i].done)
+                {
+                    D.cl.erase(D.cl.begin() + (long)i);
+                    ++np;
+                }
+            if (np > 0) LOG(sf("NOLA idrop: world changed, %d pending pick-up claims dropped without a correction", np));
+            D.tb.clear();
+            D.tbi.clear();
+            D.base.clear();
+            D.baseAt = -1e9;
+        }
         if (!D.wk.empty() && (!D.loc.empty() || !D.pre.empty()))
         {
             LOG("NOLA idrop: world changed, local copies forgotten");

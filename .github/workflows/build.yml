@@ -13,6 +13,15 @@ on:
       - 'src/**'
       - 'cppbuild/**'
       - 'data/**'
+      - 'assets/**'
+      - '.github/workflows/build.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'cppbuild/**'
+      - 'data/**'
+      - 'assets/**'
       - '.github/workflows/build.yml'
 
 permissions:
