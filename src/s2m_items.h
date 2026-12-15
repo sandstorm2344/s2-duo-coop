@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -249,6 +250,7 @@ namespace s2m_items
         std::string ssText(const Counts& led);
         std::vector<std::string> ylChunks(std::string txt);
         std::vector<std::string> nodeBits(const std::string& prefix, const std::string& sid, long long n);
+        long long nodeCancel(std::deque<std::string>& run, const std::string& prefix, const std::string& sid, long long want, long long& still);
         bool keyParts(const std::string& k, std::string& p, long long& x, long long& y, long long& z);
         bool keyClose(const std::string& a, const std::string& b, bool keyfix, long long tol);
         std::optional<std::string> keyGet(const std::set<std::string>& map, const std::string& k, bool keyfix, long long tol);
