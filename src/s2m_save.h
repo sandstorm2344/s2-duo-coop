@@ -69,6 +69,8 @@ namespace s2m_save
         std::optional<Id> apAddr;
         std::optional<std::string> apCid;
         std::optional<std::string> apW;
+        // Env::selfLoads() when the record was last read: a rise means this pawn comes from a load the player started.
+        int apSelf = 0;
         bool apFresh = false;
         bool csDirty = false;
         std::optional<Counts> csSnap;

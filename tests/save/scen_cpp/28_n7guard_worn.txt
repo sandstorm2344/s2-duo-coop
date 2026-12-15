@@ -1,0 +1,59 @@
+# n7guard (save/F1, save/F11): the joiner wears an M16 and Dolg armour, with a spare Fora in the bag, then quickloads an
+# older save that wears an AK, the Fora and the same armour. The guard snapshot counts only the bag (worn items read 0)
+# and the client default n7eq=1 (with s2u_equip.tsv) must not skip slot items for it: the M16 is created and put back on,
+# the AK is taken, the Fora goes back to the bag and the armour stays on.
+role client
+flag csave 1
+flag n7 1
+flag n7sv 1
+flag n7eq 1
+flag qsync 1
+flag qrollback 1
+flag joinport 0
+flag kit 0
+flag leashown 1
+flag n7guardper 1000
+flag n7guardgap 1000
+t 1
+pawn 1000
+money 500
+inv Medkit 3
+inv GunFora_ST 1
+worn 1 GunM16_ST
+worn 3 Battle_Dolg_Armor
+selfloads 0
+peer up 1 1
+file B/client_applied.txt #S2CA 1 c6ad219ea28b4\nW\tc6ad219ea28b4\n3\tJ,q1,n1,go,s1\n
+file B/s2u_equip.tsv GunM16_ST\tweapon\tA556x45\t30\nGunFora_ST\tweapon\tA545A\t30\nGunAK74_ST\tweapon\tA545A\t30\nBattle_Dolg_Armor\tarmor\t\t\n
+file saved/STEAM/SaveGames/Data/11111111111111111111111111111111.sav AAAAAAAAAAAAAAAAAAAAAAAA-one
+file saved/STEAM/SaveGames/Data/22222222222222222222222222222222.sav BBBBBBBBBBBBBBBBBBBBBBBB-two
+part B 5,3,c6ad219ea28b4,0,0,3,abc
+tick
+t 2
+tick
+t 5
+selfloads 1
+pawn 2000
+invclear
+inv Medkit 1
+wornclear
+worn 1 GunAK74_ST
+worn 2 GunFora_ST
+worn 3 Battle_Dolg_Armor
+money 200
+tick
+t 10
+tick
+t 12
+tick
+t 13
+tick
+t 15
+tick
+t 16
+tick
+t 19
+tick
+t 21
+tick
+state

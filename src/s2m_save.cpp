@@ -74,6 +74,9 @@ namespace s2m_save
             std::optional<s2m_worn::Worn> worn;
             bool wornDone = false;
             std::vector<std::pair<int, std::string>> reEq;
+            // n7guard snapshots: items holds only the backpack (worn items read 0) and slot items are judged by exact
+            // counts (no n7eq skip), so the gear to put back on is created before 'verify' equips it.
+            bool eqAll = false;
         };
         struct SvPend
         {
@@ -526,10 +529,10 @@ namespace s2m_save
             return globalQT();
         }
 
-        void n7Diff(const Counts& want, const Counts& cur, const QT& T, std::vector<Give>& give, std::vector<Give>& take, std::vector<EqDiff>& eq)
+        void n7Diff(const Counts& want, const Counts& cur, const QT& T, std::vector<Give>& give, std::vector<Give>& take, std::vector<EqDiff>& eq, bool eqAll = false)
         {
             auto get = [](const Counts& c, const std::string& s) { auto it = c.find(s); return it == c.end() ? 0 : it->second; };
-            const auto* Et = n7EqTab();
+            const auto* Et = eqAll ? nullptr : n7EqTab();
             std::map<std::string, long long> mag;
             if (Et)
             {
@@ -900,12 +903,23 @@ namespace s2m_save
                 svSave(v);
                 return std::nullopt;
             }
-            E->writeBin("n7sv_backup.sav", old);
+            if (!E->writeBin("n7sv_backup.sav", old))
+            {
+                L("NOLA n7sv: n7sv_backup.sav could not be written: the client's newest save " + sub8(newest->guid) + " is not overwritten; XLoadLastSave normal (antigo)");
+                if (exact) *exact = false;
+                svSave(v);
+                return std::nullopt;
+            }
             E->writeBin("n7sv_backup.txt", F("%s.sav, %d passos do host, copiado por cima em %s pelo save %s (%d passos)\n", newest->guid.c_str(), newest->tot, E->dateText().c_str(), pick->guid.c_str(), pick->tot));
             if (!E->writeAbs(*dir + newest->guid + ".sav", data) || svSig(*dir + newest->guid + ".sav") != std::optional<std::string>(pick->sig))
             {
-                E->writeAbs(*dir + newest->guid + ".sav", old);
-                L("NOLA n7sv: a copia por cima de " + sub8(newest->guid) + " nao conferiu: original devolvido; XLoadLastSave normal (antigo)");
+                bool back = E->writeAbs(*dir + newest->guid + ".sav", old) && svSig(*dir + newest->guid + ".sav") == std::optional<std::string>(newest->sig);
+                if (back) L("NOLA n7sv: a copia por cima de " + sub8(newest->guid) + " nao conferiu: original devolvido; XLoadLastSave normal (antigo)");
+                else
+                {
+                    v.dirty = true;
+                    L("NOLA n7sv: the copy over " + sub8(newest->guid) + " did not check out and the original could NOT be put back (it is kept in n7sv_backup.sav): the newest client save is unknown until the next save; XLoadLastSave normal");
+                }
                 if (exact) *exact = false;
                 svSave(v);
                 return std::nullopt;
@@ -994,6 +1008,34 @@ namespace s2m_save
             std::string a, b;
             if (!E->readText("n7ap_" + nw->guid + ".txt", a) || !E->readText("client_applied.txt", b) || a.empty() || a != b) return std::nullopt;
             return *nw;
+        }
+
+        // client_applied.txt describes only the newest client save. When the player loads an older registered save themselves
+        // (load menu), that save's own record n7ap_<guid>.txt is the right one. False: not such a save (keep client_applied.txt).
+        bool svLoadedRec(std::string& rec, std::string& src)
+        {
+            if (fl("n7sv") != 1) return false;
+            std::string g;
+            if (E->loadBegins(g) <= 0 || !guid32(g)) return false;
+            Sv& v = svSt();
+            auto dir = svDir();
+            if (!dir) return false;
+            auto low = [](std::string s) {
+                for (auto& c : s) c = (char)std::tolower((unsigned char)c);
+                return s;
+            };
+            const Row* hit = nullptr;
+            for (auto& r : v.rows)
+                if (low(r.guid) == low(g) && (!hit || r.seq > hit->seq)) hit = &r;
+            if (!hit || hit == newestRow(v)) return false;
+            if (svSig(*dir + hit->guid + ".sav") != std::optional<std::string>(hit->sig)) return false;
+            std::string d;
+            if (!E->readText("n7ap_" + hit->guid + ".txt", d) || d.empty()) return false;
+            L(F("NOLA csave: this player loaded their older save %s (pair #%d, %d host steps), not the newest client save: its record n7ap_%s.txt is used instead of client_applied.txt",
+                sub8(hit->guid).c_str(), hit->seq, hit->tot, hit->guid.c_str()));
+            rec = d;
+            src = "n7ap_" + hit->guid + ".txt";
+            return true;
         }
 
         void beginRb(Id addr)
@@ -1388,18 +1430,32 @@ namespace s2m_save
                     S.wornDone = true;
                     std::string cs, e;
                     if (!E->worn(pw, cs)) { L("NOLA sxworn: slots do pawn ilegiveis: slots do save do host ficam"); N.t = t + 1; return; }
-                    auto P = s2m_worn::plan(s2m_worn::parse(cs), *S.worn);
-                    std::vector<std::string> off;
+                    s2m_worn::Worn Cw = s2m_worn::parse(cs);
+                    auto P = s2m_worn::plan(Cw, *S.worn);
+                    std::vector<std::string> off, still;
                     for (int s : P.off)
                     {
                         bool ok = E->unequip(pw, s, e);
                         off.push_back(std::to_string(s) + (ok ? "" : "(falhou " + e + ")"));
+                        if (!ok) still.push_back(Cw[s]);
                     }
-                    for (auto& sid : P.kept)
+                    if (S.eqAll)
                     {
-                        auto it = S.items.find(sid);
-                        if (it != S.items.end() && --it->second <= 0) S.items.erase(it);
+                        // n7guard: the snapshot counted only the backpack, so the gear to put back on must be created in the bag first.
+                        // A slot that could not be emptied still holds its item, which then stands for one copy the snapshot wants.
+                        for (auto& x : P.on) S.items[x.second] += 1;
+                        for (auto& sid : still)
+                        {
+                            auto it = S.items.find(sid);
+                            if (it != S.items.end() && --it->second <= 0) S.items.erase(it);
+                        }
                     }
+                    else
+                        for (auto& sid : P.kept)
+                        {
+                            auto it = S.items.find(sid);
+                            if (it != S.items.end() && --it->second <= 0) S.items.erase(it);
+                        }
                     S.reEq = P.on;
                     L(F("NOLA sxworn: slots agora [%s], do cliente [%s]: tirados dos slots [%s], ficam %d, a vestir depois da restauracao %d", cs.c_str(), s2m_worn::str(*S.worn).c_str(),
                         join(off, " ").c_str(), (int)P.kept.size(), (int)P.on.size()));
@@ -1409,7 +1465,7 @@ namespace s2m_save
                 auto inv = invSnap(pw);
                 std::vector<Give> give, take;
                 std::vector<EqDiff> eq;
-                n7Diff(S.items, inv.first, snapQT(S), give, take, eq);
+                n7Diff(S.items, inv.first, snapQT(S), give, take, eq, S.eqAll);
                 if (!eq.empty() && N.stage == "settle") n7EqLog(eq, "nao restaurados (podem estar num slot)");
                 std::vector<Give> stuck;
                 n7Cap(take, inv.first, n7Mag(pw, take), stuck);
@@ -1474,7 +1530,7 @@ namespace s2m_save
                 auto inv = invSnap(pw);
                 std::vector<Give> give, take;
                 std::vector<EqDiff> eq;
-                n7Diff(S.items, inv.first, snapQT(S), give, take, eq);
+                n7Diff(S.items, inv.first, snapQT(S), give, take, eq, S.eqAll);
                 std::vector<Give> stuck;
                 n7Cap(take, inv.first, n7Mag(pw, take), stuck);
                 std::vector<std::string> bad;
@@ -1520,6 +1576,10 @@ namespace s2m_save
                 Snapshot S;
                 S.addr = pw;
                 S.at = t;
+                // Worn items read 0 in the counts, so an item moved between a slot and the bag during the pass could be missed:
+                // the slots are read at the start and again at the end, and the pass is dropped if they changed.
+                std::string cs0;
+                if (E->worn(pw, cs0)) S.worn = s2m_worn::parse(cs0);
                 N.guardNew = S;
                 N.guardCur = 0;
                 N.guardNewSelf = E->selfLoads();
@@ -1537,7 +1597,9 @@ namespace s2m_save
             N.guardAt = t;
             if (!E->money(pw, S.money)) { N.guardNew.reset(); return; }
             std::string cs;
-            if (E->worn(pw, cs)) S.worn = s2m_worn::parse(cs);
+            std::optional<s2m_worn::Worn> w;
+            if (E->worn(pw, cs)) w = s2m_worn::parse(cs);
+            if (w != S.worn) { N.guardNew.reset(); return; }
             QT T = globalQT();
             if (T)
                 for (auto it = S.items.begin(); it != S.items.end();)
@@ -1583,6 +1645,7 @@ namespace s2m_save
             into.skip = false;
             into.exact = false;
             into.fresh = false;
+            into.eqAll = true;
         }
 
         // The player loaded one of their own saves while in the host's session: give the character back.
@@ -2214,11 +2277,14 @@ namespace s2m_save
             Q.cuDone = false;
             Q.cuStale = part("S");
             Q.cuStaleAt = now();
+            int sl = E->selfLoads();
+            bool selfLoad = sl >= 0 && sl > Q.apSelf;
+            if (sl >= 0) Q.apSelf = sl;
             if (fl("csave") == 1 && client())
             {
                 int n = 0;
-                std::string d;
-                if (E->readText("client_applied.txt", d))
+                std::string d, src = "client_applied.txt";
+                if ((selfLoad && svLoadedRec(d, src)) || E->readText("client_applied.txt", d))
                 {
                     auto ls = lines(d);
                     if (!d.empty() && d.back() == '\n' && !ls.empty() && ls.back().empty()) ls.pop_back();
@@ -2257,7 +2323,7 @@ namespace s2m_save
                 r.cid = Q.apCid; r.n = n; r.addr = pw; r.wc = Q.apW;
                 Q.bootRec = r;
                 Q.apFresh = n > 0;
-                L("NOLA csave: save do cliente carregado; " + std::to_string(n) + " eventos do host ja estao nele (client_applied.txt)");
+                L("NOLA csave: save do cliente carregado; " + std::to_string(n) + " eventos do host ja estao nele (" + src + ")");
             }
         }
         return Q.ap;
