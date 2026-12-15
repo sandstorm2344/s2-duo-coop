@@ -2970,8 +2970,8 @@ namespace s2r
                 if (it == refused.end())
                 {
                     say(fmt("relay hub: VERSION: %s refused: its NOLA build is %s, this host is %s (netver)", ak.c_str(), theirs.c_str(), cfg.ver.c_str()));
-                    if (on_ver) on_ver(theirs);
                 }
+                if (on_ver) on_ver(theirs);  // every refusal: keeps the host's mismatch banner fresh while the client keeps trying
                 refused[ak] = now;
                 V o = V::Object();
                 o.set("max", V::Int(max));
@@ -3492,12 +3492,14 @@ namespace s2r
                 }
                 if (typ == proto::T_FULL)
                 {
-                    ++full_rx;
+                    // A version refusal (T_FULL with "ver") is not a FULL host: it must not raise
+                    // full_rx, which the menu reads as "the channel is full".
                     if (const js::V* hv = obj.get("ver"))
                     {
                         if (on_ver) on_ver(js::py_str(*hv));
                         return;
                     }
+                    ++full_rx;
                     int64_t mx = 0;
                     if (const js::V* m = obj.get("max")) py_int(*m, mx);
                     if (!full || now - full_at >= 30)
@@ -3652,6 +3654,7 @@ namespace s2r
         std::string vbye_sid[proto::MAXV];
         Roster ros;
         std::string ver_bad;
+        double ver_at = 0;  // clock_s() of the last version refusal (hub: ver_bad expires 60 s after it)
         mutable std::mutex ms;
         Stats pub;
         void run();
@@ -3675,7 +3678,7 @@ namespace s2r
         p_->stop = false;
         p_->bye_req = false;
         p_->bye_done = false;
-        p_->hubm = c.role == "host" && c.maxclients > 1;
+        p_->hubm = c.role == "host" && (c.maxclients > 1 || c.hub1);
         {
             std::lock_guard<std::mutex> g(p_->mo);
             p_->out_text.clear();
@@ -3689,6 +3692,8 @@ namespace s2r
         {
             std::lock_guard<std::mutex> g(p_->mi);
             p_->ros = Roster{};
+            p_->ver_bad.clear();  // a refusal belongs to one relay run (ver_block is per run too)
+            p_->ver_at = 0;
             if (p_->hubm)
             {
                 p_->ros.hub = true;
@@ -3804,6 +3809,9 @@ namespace s2r
     std::string Net::ver_bad() const
     {
         std::lock_guard<std::mutex> g(p_->mi);
+        // A hub host refuses old clients again at most 1/s while they keep trying; once they stop,
+        // the mismatch banner must not stay for the rest of the game.
+        if (p_->hubm && clock_s() - p_->ver_at > 60) return std::string();
         return p_->ver_bad;
     }
 
@@ -3904,6 +3912,7 @@ namespace s2r
                 {
                     std::lock_guard<std::mutex> g(mi);
                     ver_bad = theirs.empty() ? std::string("old") : theirs;
+                    ver_at = clock_s();
                 }
                 if (hub_on || ver_block) return;
                 ver_block = true;

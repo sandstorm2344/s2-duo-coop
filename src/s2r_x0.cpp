@@ -180,6 +180,7 @@ namespace s2r
                 c.peer_host = sh;
                 c.peer_port = sp;
             }
+            else c.hub1 = true;  // Host co-op ignores netpeer: IP/LAN joiners must find and reach a one-slot host too
         }
         if (c.delay_ms > 0 || c.loss > 0)
         {

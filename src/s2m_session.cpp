@@ -224,6 +224,7 @@ void Session::peerTick() {
             if (r.local) {
                 log(fmt("NOLA PEER END (#%d): this game ended the co-op session (main menu or session off); no peer notice", P.lefts));
                 env_.screenClear("s2m_session_peer");
+                if (!hc_.ad.empty()) hcGiveBack("co-op session ended", nullptr);
                 return;
             }
             log(fmt("NOLA PEER LEFT (#%d): %s depois de %.0f s em silencio; jogo segue sozinho", P.lefts, r.bye ? "o outro jogo fechou (BYE)" : "sem resposta (peerleft)", now - P.silentAt));
@@ -1298,12 +1299,25 @@ std::string Session::outTail() {
     return r;
 }
 
+void Session::hcSet(const std::string& k, const Val& v) {
+    // env_.fset notifies on_flag synchronously, which runs onFlagChanged for this very write.
+    std::string was = hcSetting_;
+    hcSetting_ = k;
+    try {
+        env_.fset(k.c_str(), v);
+    } catch (...) {
+        hcSetting_ = was;
+        throw;
+    }
+    hcSetting_ = was;
+}
+
 void Session::hcGiveBack(const std::string& why, const std::string* only) {
     std::vector<std::string> ch;
     for (auto it = hc_.ad.begin(); it != hc_.ad.end();) {
         if (!only || *only == it->first) {
             auto ov = hc_.own.find(it->first);
-            if (ov != hc_.own.end()) env_.fset(it->first.c_str(), ov->second);
+            if (ov != hc_.own.end()) hcSet(it->first, ov->second);
             ch.push_back(it->first + " " + it->second.str() + " -> " + (ov != hc_.own.end() ? ov->second.str() : "nil"));
             if (ov != hc_.own.end()) hc_.own.erase(ov);
             it = hc_.ad.erase(it);
@@ -1342,7 +1356,7 @@ void Session::hcAdopt(const std::string& rest) {
         Val hv;
         if (ty == 1) {
             double d;
-            if (!toNum(v, d)) continue;
+            if (!toNum(v, d) || !std::isfinite(d)) continue;  // like Lua tonumber / x0 lua_tonumber: no nan or inf
             hv.t = 1; hv.n = d;
         } else { hv.t = 2; hv.s = v; }
         Val cur = env_.fget(k.c_str());
@@ -1350,13 +1364,13 @@ void Session::hcAdopt(const std::string& rest) {
         n++;
         auto ad = hc_.ad.find(k);
         if (ad != hc_.ad.end() && hc_.own.count(k) && hv == hc_.own[k]) {
-            env_.fset(k.c_str(), hv);
+            hcSet(k, hv);
             hc_.ad.erase(k);
             hc_.own.erase(k);
             log("NOLA hostcfg: " + k + " = " + hv.str() + " (igual ao flags.txt daqui; antes " + cur.str() + ")");
         } else if (!(cur == hv)) {
             if (ad == hc_.ad.end()) hc_.own[k] = cur;
-            env_.fset(k.c_str(), hv);
+            hcSet(k, hv);
             hc_.ad[k] = hv;
             log("NOLA hostcfg: " + k + " " + cur.str() + " -> " + hv.str() + " (valor do host; flags.txt daqui = " + (hc_.own.count(k) ? hc_.own[k].str() : "nil") + ")");
         }
@@ -1371,6 +1385,7 @@ void Session::hcAdopt(const std::string& rest) {
 }
 
 void Session::onFlagChanged(const std::string& key, const Val& after) {
+    if (!hcSetting_.empty() && key == hcSetting_) return;  // our own hostcfg write, not a flags.txt edit
     auto it = hc_.ad.find(key);
     if (it == hc_.ad.end() || after == it->second) return;
     hc_.own[key] = after;
@@ -1401,6 +1416,7 @@ void Session::hcTick() {
         H.mdKey.clear();
         return;
     }
+    if (!H.ad.empty() && env_.host()) hcGiveBack("this game is the host now", nullptr);
     double now = env_.clock();
     std::string sg;
     if (!env_.x1part("HC", sg)) {

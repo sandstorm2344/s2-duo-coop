@@ -73,4 +73,16 @@ namespace nola_steam
         }
         return {};
     }
+
+    // A Steam join that waits for the main menu (pending) is dropped once its lobby is gone:
+    // the host left that lobby, a later join attempt failed (the link left it to try another), or Steam stopped.
+    inline bool pending_drop(const s2r::SteamNote& n, uint64_t pending_lobby)
+    {
+        using K = s2r::SteamNote::Kind;
+        if (n.kind == K::unavailable || n.kind == K::join_fail) return true;
+        return n.kind == K::host_left && n.lobby == pending_lobby;
+    }
+
+    // At the main menu a pending Steam join connects only while the Steam link is still in that lobby.
+    inline bool pending_connect(uint64_t link_lobby, uint64_t pending_lobby) { return pending_lobby != 0 && link_lobby == pending_lobby; }
 }

@@ -352,6 +352,40 @@ static void test_peers()
     check(nola::peers("").empty() && nola::peers(" , ").empty(), "peers: empty list");
 }
 
+static void test_join_guards()
+{
+    using nola::Mode;
+    using SJ = nola::SteamJoin;
+    check(nola::join_result_ok(Mode::none, false, true), "join result: main menu, nothing armed -> applied");
+    check(!nola::join_result_ok(Mode::host, false, true), "join result: Host armed during the search -> dropped");
+    check(!nola::join_result_ok(Mode::none, true, true), "join result: a solo world loaded during the search -> dropped");
+    check(!nola::join_result_ok(Mode::none, false, false), "join result: main menu not there -> dropped");
+    check(!nola::join_result_ok(Mode::join, false, true), "join result: already joining -> dropped");
+
+    const uint64_t A = 76561198000000001ULL, B = 76561198000000002ULL;
+    check(nola::steam_joined(Mode::join, true, A, A, true, false) == SJ::same_host, "steam joined: same host again on the running shim -> ignored (rejoin)");
+    check(nola::steam_joined(Mode::join, true, B, A, true, false) == SJ::other_host, "steam joined: another host on the running shim -> the join ends");
+    check(nola::steam_joined(Mode::join, true, B, A, false, true) == SJ::other_host, "steam joined: another host at the main menu -> the join ends");
+    check(nola::steam_joined(Mode::host, false, A, 0, false, true) == SJ::host_armed, "steam joined: Host armed -> dropped");
+    check(nola::steam_joined(Mode::none, false, A, 0, true, false) == SJ::wait, "steam joined: in a world -> waits for the main menu");
+    check(nola::steam_joined(Mode::none, false, A, 0, false, true) == SJ::connect, "steam joined: main menu -> connect");
+
+    using K = s2r::SteamNote::Kind;
+    auto note = [](K k, uint64_t lobby) {
+        s2r::SteamNote s;
+        s.kind = k;
+        s.lobby = lobby;
+        return s;
+    };
+    check(nola_steam::pending_drop(note(K::host_left, 77), 77), "pending join: the host left that lobby -> dropped");
+    check(!nola_steam::pending_drop(note(K::host_left, 88), 77), "pending join: a host left another lobby -> kept");
+    check(nola_steam::pending_drop(note(K::join_fail, 99), 77) && nola_steam::pending_drop(note(K::unavailable, 0), 77), "pending join: a later join failed or Steam stopped -> dropped");
+    check(!nola_steam::pending_drop(note(K::joined, 77), 77) && !nola_steam::pending_drop(note(K::none, 0), 77) && !nola_steam::pending_drop(note(K::member_in, 77), 77),
+          "pending join: other notes -> kept");
+    check(nola_steam::pending_connect(77, 77), "pending join at the main menu: link still in that lobby -> connect");
+    check(!nola_steam::pending_connect(0, 77) && !nola_steam::pending_connect(88, 77) && !nola_steam::pending_connect(0, 0), "pending join at the main menu: link left that lobby -> no connect");
+}
+
 int main()
 {
     test_peers();
@@ -364,6 +398,7 @@ int main()
     test_pick();
     test_addr();
     test_run();
+    test_join_guards();
     std::printf("%d/%d %s\n", g_n - g_fail, g_n, g_fail ? "FAIL" : "PASS");
     return g_fail ? 1 : 0;
 }

@@ -1084,7 +1084,7 @@ namespace
 
     void join_continue(std::string name, int n, int max, int tries)
     {
-        if (g_mode != nola::Mode::join) return;
+        if (g_mode != nola::Mode::join || pawn()) return;  // the stock Continue never runs in a loaded world
         if (!x0::save_store_ready() && tries > 0)
         {
             x0::after(x0::Mod::session, 0.25, [name, n, max, tries] { join_continue(name, n, max, tries - 1); });
@@ -1117,6 +1117,12 @@ namespace
         for (auto& h : s.hosts) x0::log_secret(h.name);  // another PC's host name
         for (auto& h : s.hosts) list += " " + h.name + "@" + h.addr() + " " + std::to_string(h.n) + "/" + std::to_string(h.max) + (h.hub ? " hub" : "");
         x0::logf("NOLA menu: LAN search on UDP %d: %d host(s)%s%s", s.port, (int)s.hosts.size(), list.c_str(), s.err.empty() ? "" : (" error: " + s.err).c_str());
+        bool pw = pawn();
+        if (!nola::join_result_ok(g_mode, pw, g_sv.valid()))
+        {
+            x0::logf("NOLA menu: LAN search result dropped (mode %s, world=%d): the player moved on", nola::mode_name(g_mode), pw ? 1 : 0);
+            return;
+        }
         nola::Pick pk = nola::choose(s.hosts, s.pref);
         if (pk.why == nola::Why::none) { popup(tx(nola_text::T::popup_title_join), tx(nola_text::T::popup_no_host)); return; }
         if (pk.why == nola::Why::full)
@@ -1157,14 +1163,17 @@ namespace
 
     s2r::SteamNote g_sjoin;
     bool g_sjoinOn = false;
+    uint64_t g_sjoinHost = 0;  // Steam id of the host the running Steam join relays to
     bool g_sfind = false;
     double g_sfindAt = 0;
+    double g_sfindCancelAt = -100;  // when a Host click cancelled a running Join search
 
     void steam_connect(const s2r::SteamNote& n)
     {
         g_sjoinOn = false;
         std::string why;
         if (!s2r::x0_session(2, "127.0.0.1", n.port, why)) { popup(tx(nola_text::T::popup_title_join), tx(nola_text::T::popup_fail) + " (" + why + ")"); return; }
+        g_sjoinHost = n.id;
         g_mode = nola::Mode::join;
         g_relay = true;
         g_joinAt = x0::now();
@@ -1184,6 +1193,12 @@ namespace
         using K = s2r::SteamNote::Kind;
         std::string m = nola_steam::text(n, nola_text::cur(), x0::fi("steamdev", 0) == 1);
         x0::logf("NOLA NOLA steam: note %d %s lobby %llu%s%s", (int)n.kind, n.name.c_str(), (unsigned long long)n.lobby, m.empty() ? "" : ": ", m.c_str());
+        if (g_sjoinOn && nola_steam::pending_drop(n, g_sjoin.lobby))
+        {
+            g_sjoinOn = false;
+            x0::logf("NOLA menu: pending Steam join to %s dropped (note %d): the Steam link is no longer in lobby %llu", g_sjoin.name.c_str(), (int)n.kind,
+                     (unsigned long long)g_sjoin.lobby);
+        }
         if (n.kind == K::none || n.kind == K::unavailable)
         {
             bool f = g_sfind;
@@ -1191,7 +1206,8 @@ namespace
             if (f)
             {
                 g_busy = false;
-                start_join("");
+                if (g_mode == nola::Mode::none && !pawn()) start_join("");
+                else x0::log("NOLA menu: no Steam host: LAN search skipped (Host armed or world loaded)");
             }
             return;
         }
@@ -1206,14 +1222,46 @@ namespace
         {
             if (g_sfind) g_busy = false;
             g_sfind = false;
-            if (g_mode == nola::Mode::join && s2r::x0_session_peer() == "127.0.0.1:" + std::to_string(n.port)) return;
-            if (pawn() || !g_sv.valid())
+            bool onShim = g_mode == nola::Mode::join && s2r::x0_session_peer() == "127.0.0.1:" + std::to_string(n.port);
+            bool pw = pawn();
+            switch (nola::steam_joined(g_mode, onShim, n.id, g_sjoinHost, pw, g_sv.valid()))
             {
+            case nola::SteamJoin::same_host: return;  // the same host came back: the running relay already follows it
+            case nola::SteamJoin::other_host:
+                // The Steam link left this session's lobby for another host's: the relay would now mirror a
+                // different world. End the join; Link::leave (x0_session 0) leaves the new lobby too, so the
+                // player answers the new call again.
+                x0::logf("NOLA menu: Steam link moved to the lobby of %s (%llu) during the Steam join to %llu: co-op join ended", n.name.c_str(), (unsigned long long)n.id,
+                         (unsigned long long)g_sjoinHost);
+                say(tx(nola_text::T::popup_join_off), 10);
+                end_session("Steam join to another host");
+                return;
+            case nola::SteamJoin::host_armed:
+                if (x0::now() - g_sfindCancelAt < 30)
+                {
+                    // The lobby comes from a Join search the Host click cancelled: keep hosting.
+                    x0::log("NOLA menu: Steam join dropped: Host co-op is armed (late Join search result)");
+                    return;
+                }
+                // The player accepted a Steam invite while Host co-op was armed: answer it, as before this
+                // change (no end_session here: x0_session(0) would make the Steam link leave the lobby it joined).
+                x0::logf("NOLA menu: Steam invite from %s accepted while Host co-op was armed", n.name.c_str());
+                if (pw || !g_sv.valid())
+                {
+                    g_sjoin = n;
+                    g_sjoinOn = true;
+                    if (pw) say(nola_steam::fill(tx(nola_text::T::steam_quit_to_join), n), 10);
+                    x0::logf("NOLA menu: Steam join to %s waits for the main menu", n.name.c_str());
+                    return;
+                }
+                break;
+            case nola::SteamJoin::wait:
                 g_sjoin = n;
                 g_sjoinOn = true;
-                if (pawn()) say(nola_steam::fill(tx(nola_text::T::steam_quit_to_join), n), 10);
+                if (pw) say(nola_steam::fill(tx(nola_text::T::steam_quit_to_join), n), 10);
                 x0::logf("NOLA menu: Steam join to %s waits for the main menu", n.name.c_str());
                 return;
+            case nola::SteamJoin::connect: break;
             }
             steam_connect(n);
             return;
@@ -1233,6 +1281,12 @@ namespace
 
     void steam_tick()
     {
+        if (g_sfind && (g_mode != nola::Mode::none || pawn()))
+        {
+            g_sfind = false;
+            g_busy = false;
+            x0::log("NOLA menu: Join search cancelled (Host armed or world loaded)");
+        }
         if (g_sfind && x0::now() - g_sfindAt > 20)
         {
             x0::log("NOLA menu: no Steam answer in 20 s: LAN search");
@@ -1240,7 +1294,15 @@ namespace
             g_busy = false;
             start_join("");
         }
-        if (g_sjoinOn && !pawn() && g_sv.valid()) steam_connect(g_sjoin);
+        if (g_sjoinOn && !pawn() && g_sv.valid())
+        {
+            if (nola_steam::pending_connect(s2r::steam_joined_lobby(), g_sjoin.lobby)) steam_connect(g_sjoin);
+            else
+            {
+                g_sjoinOn = false;
+                x0::logf("NOLA menu: pending Steam join to %s dropped: the Steam link left lobby %llu", g_sjoin.name.c_str(), (unsigned long long)g_sjoin.lobby);
+            }
+        }
     }
 
     void on_click(int which)
@@ -1270,6 +1332,12 @@ namespace
             }
             g_toggle.begin();
             g_mode = nola::Mode::host;
+            if (g_sfind)
+            {
+                g_sfind = false;  // a Join search still running must not turn this Host into a join
+                g_busy = false;
+                g_sfindCancelAt = x0::now();
+            }
             g_world = false;
             g_relay = false;
             if (x0::fi("menurole", 1) == 1)

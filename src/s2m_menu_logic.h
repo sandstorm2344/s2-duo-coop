@@ -170,4 +170,20 @@ namespace nola
         p.why = p.i < 0 ? Why::full : Why::ok;
         return p;
     }
+
+    // A Join search result (LAN scan thread) is applied only at the main menu with no co-op mode armed:
+    // the search can outlast a Host click or the player loading a solo world.
+    inline bool join_result_ok(Mode m, bool in_world, bool menu_valid) { return m == Mode::none && !in_world && menu_valid; }
+
+    // What the menu does with a Steam "joined" note.
+    // on_shim: the running join session already relays through this Steam link (127.0.0.1:<link port>).
+    enum class SteamJoin : uint8_t { connect = 0, wait, same_host, other_host, host_armed };
+
+    inline SteamJoin steam_joined(Mode m, bool on_shim, uint64_t host, uint64_t join_host, bool in_world, bool menu_valid)
+    {
+        if (m == Mode::join && on_shim) return host == join_host ? SteamJoin::same_host : SteamJoin::other_host;
+        if (m == Mode::host) return SteamJoin::host_armed;
+        if (in_world || !menu_valid) return SteamJoin::wait;
+        return SteamJoin::connect;
+    }
 }
