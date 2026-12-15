@@ -1,0 +1,7 @@
+LOG SHOT seq=1 hit=nenhum (testados=1) de PLAYER 1
+OUT dog hp=63.0 alive=true
+CALL dog RDS dmg=25.00 ap=0.50 uid=- bone=None type=6 src=2
+LOG SHOT(core) seq=2 hit=BP_AI_Blinddog_C_dog dist=10.0m altura=0 osso=None dano=25.0 hp 63.0 -> 38.0 ok=true  de PLAYER 1
+OUT dog hp=38.0 alive=true
+OUT dog hp=38.0 alive=true
+LOG NOLA shotclaim 10 s: shotclaim=1 sent=0 dropped_before_send=0 | host: host_ray_hits=1 host_ray_misses=1 claims=1 applied=0 already_counted_by_the_ray=1 kills=0 not_applied=0 malformed=0

@@ -632,7 +632,7 @@ namespace s2m_items
         {
             Obj o = 0;
             std::string sid, mesh, st;
-            long long n = 1;
+            long long n = 1, cap = 0;
             V3 p;
             double since = 0, born = 0;
         };
@@ -1031,6 +1031,40 @@ namespace s2m_items
                     if (part >= (1LL << k)) { part -= (1LL << k); r.push_back(prefix + sid + "_" + lld(1LL << k)); }
             }
             return r;
+        }
+        // Takes queued <prefix><sid>_<n> nodes (exactly that sid, so Medkit never cancels MedkitC) worth at most want out
+        // of run, largest first. Returns the amount cancelled; still = what stays queued for that sid.
+        long long nodeCancel(std::deque<std::string>& run, const std::string& prefix, const std::string& sid, long long want, long long& still)
+        {
+            const std::string pre = prefix + sid + "_";
+            std::vector<std::pair<long long, size_t>> q;
+            for (size_t i = 0; i < run.size(); ++i)
+            {
+                const std::string& s = run[i];
+                if (s.size() <= pre.size() || s.compare(0, pre.size(), pre) != 0 || !allOf(s.substr(pre.size()), isD)) continue;
+                q.push_back({std::strtoll(s.c_str() + pre.size(), nullptr, 10), i});
+            }
+            std::stable_sort(q.begin(), q.end(), [](const std::pair<long long, size_t>& a, const std::pair<long long, size_t>& b) { return a.first > b.first; });
+            std::vector<char> cut(run.size(), 0);
+            long long got = 0;
+            still = 0;
+            for (auto& e : q)
+            {
+                if (e.first > 0 && e.first <= want - got)
+                {
+                    got += e.first;
+                    cut[e.second] = 1;
+                }
+                else still += e.first;
+            }
+            if (got > 0)
+            {
+                std::deque<std::string> keep;
+                for (size_t i = 0; i < run.size(); ++i)
+                    if (!cut[i]) keep.push_back(run[i]);
+                run.swap(keep);
+            }
+            return got;
         }
         bool keyParts(const std::string& k, std::string& p, long long& x, long long& y, long long& z)
         {
@@ -4689,6 +4723,16 @@ namespace s2m_items
                         long long done = 0;
                         if (rd && phys > 0 && E().natStashRm(it.sid, phys, done)) { R[it.sid] = g0(R, it.sid) - done; rmN += done; }
                         if (phys > done) { debtAdd(Sx, it.sid, phys - done); owe += phys - done; }
+                        if (rd && it.n > phys)
+                        {
+                            // the box is behind the book while deposits of this SID are still queued (S2U_SA_ nodes): cancel
+                            // them first, and owe what is still queued, so a late arrival is not taken for an unknown item
+                            long long still = 0;
+                            long long cut = nodeCancel(st.it.run, "S2U_SA_", it.sid, it.n - phys, still);
+                            long long late = std::min<long long>(it.n - phys - cut, still);
+                            if (late > 0) { debtAdd(Sx, it.sid, late); owe += late; }
+                            if (cut > 0 || late > 0) LOG(sf("NOLA stash: %s x%lld ainda na fila da caixa: %lld cancelados na fila, %lld a dever", it.sid.c_str(), it.n - phys, cut, late));
+                        }
                     }
                     else if (FON("ssremove") && g)
                     {

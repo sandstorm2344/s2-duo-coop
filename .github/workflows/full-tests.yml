@@ -1,0 +1,174 @@
+name: full-tests
+
+# Builds the DLL twice, release (S2X_RELEASE=ON) then dev (S2X_RELEASE=OFF), and
+# runs the offline suites that need the build output. The ci workflow's
+# offline-tests job never builds the DLL, so these suites SKIP there:
+#   net, net_udp, steam  need cppbuild\Output\_deps\polyhook2-src and the hook libs
+#   natlayer             needs cppbuild\Output\NolaNative\NolaNative.vcxproj
+#   frrel                needs the release DLL, the dev DLL and the release builder
+#   bodies               its adapter step needs the polyhook sources
+# The dev build also compiles the dev-only code (S2X_FR, S2X_DEVCMD, s2x_fr.cpp,
+# s2x_hot.cpp), which the build workflow's release-only build never compiles.
+# Needs the repository secret UEPSEUDO_TOKEN, like the build workflow.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'cppbuild/**'
+      - 'data/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'modwork/s2coop/tools/**'
+      - '.github/workflows/full-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RE_UE4SS_COMMIT: '5e62799'
+  RE_UE4SS_DIR: D:\re
+  BUILD_DIR: D:\b
+  UV_PYTHON: "3.12"
+  SUITES: net,net_udp,steam,natlayer,frrel,bodies
+
+jobs:
+  build-then-test:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - name: Check the UEPseudo token is set
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.UEPSEUDO_TOKEN }}
+        run: |
+          if (-not $env:TOKEN) {
+            Write-Host "::error::The repository secret UEPSEUDO_TOKEN is missing (see build.yml)."
+            exit 1
+          }
+
+      - uses: actions/checkout@v4
+
+      - name: Get RE-UE4SS and its submodules
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.UEPSEUDO_TOKEN }}
+        run: |
+          git config --global core.longpaths true
+          git config --global url."https://x-access-token:$($env:TOKEN)@github.com/".insteadOf "git@github.com:"
+          git clone https://github.com/UE4SS-RE/RE-UE4SS.git $env:RE_UE4SS_DIR
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not clone RE-UE4SS"; exit 1 }
+          git -C $env:RE_UE4SS_DIR checkout $env:RE_UE4SS_COMMIT
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::RE-UE4SS commit $($env:RE_UE4SS_COMMIT) not found"; exit 1 }
+          git -C $env:RE_UE4SS_DIR submodule update --init --recursive
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not fetch RE-UE4SS submodules (see build.yml)."; exit 1 }
+          git config --global --unset url."https://x-access-token:$($env:TOKEN)@github.com/".insteadOf
+
+      - name: Rust (MSVC toolchain)
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+          rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\.cargo\registry
+            ~\.cargo\git
+          key: cargo-${{ runner.os }}-${{ env.RE_UE4SS_COMMIT }}
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: MSVC at the BuildTools path the test scripts call
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'no Visual Studio with the C++ tools on this runner' }
+          $real = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          $dir = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build"
+          if (-not (Test-Path "$dir\vcvars64.bat")) {
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            Set-Content "$dir\vcvars64.bat" "@call `"$real`" %*" -Encoding ascii
+          }
+          Write-Host "vcvars64 -> $real"
+
+      - name: Dev-machine paths the tests read
+        shell: pwsh
+        run: |
+          # The ci workflow links ModWork under the default Steam folder; the release
+          # builder that frrel runs is looked up under D:\SteamLibrary.
+          $games = "${env:ProgramFiles(x86)}\Steam\steamapps\common\S.T.A.L.K.E.R. 2 Heart of Chornobyl",
+                   'D:\SteamLibrary\steamapps\common\S.T.A.L.K.E.R. 2 Heart of Chornobyl'
+          foreach ($g in $games) {
+            New-Item -ItemType Directory -Force $g | Out-Null
+            New-Item -ItemType Junction -Path "$g\ModWork" -Target "$PWD\modwork" | Out-Null
+          }
+          New-Item -ItemType Directory -Force 'D:\modding\cpp' | Out-Null
+          New-Item -ItemType Junction -Path 'D:\modding\cpp\S2CoopPort' -Target "$PWD" | Out-Null
+
+      - name: Configure (release)
+        shell: pwsh
+        run: |
+          $rustc = (rustup which rustc).Replace('\', '/')
+          cmake -S cppbuild -B $env:BUILD_DIR -G "Visual Studio 17 2022" -A x64 `
+            "-DRE_UE4SS_DIR=$($env:RE_UE4SS_DIR.Replace('\', '/'))" `
+            "-DRust_COMPILER=$rustc" `
+            -DS2X_RELEASE=ON
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build the release DLL
+        shell: pwsh
+        run: |
+          cmake --build $env:BUILD_DIR --config Game__Shipping__Win64 --target NolaNative -- /m
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $rel = 'cppbuild\OutputRel\NolaNative\Game__Shipping__Win64'
+          New-Item -ItemType Directory -Force $rel | Out-Null
+          Copy-Item "$env:BUILD_DIR\NolaNative\Game__Shipping__Win64\NolaNative.dll" $rel
+
+      - name: Build the dev DLL
+        shell: pwsh
+        run: |
+          cmake -S cppbuild -B $env:BUILD_DIR -DS2X_RELEASE=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build $env:BUILD_DIR --config Game__Shipping__Win64 --target NolaNative -- /m
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Point the tests at the build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Junction -Path cppbuild\Output -Target $env:BUILD_DIR | Out-Null
+          Set-Content cppbuild\Output\ue4ss_cache_key.txt 'ci' -Encoding ascii
+          Get-Item cppbuild\Output\_deps\polyhook2-src,
+                   cppbuild\Output\NolaNative\NolaNative.vcxproj,
+                   cppbuild\Output\NolaNative\Game__Shipping__Win64\NolaNative.dll,
+                   cppbuild\OutputRel\NolaNative\Game__Shipping__Win64\NolaNative.dll | ForEach-Object FullName
+
+      - name: Suites that need the build
+        shell: pwsh
+        run: |
+          & .\tools\run_tests.ps1 --only $env:SUITES --jobs 2 2>&1 | Tee-Object -FilePath full-tests.log
+          $rc = $LASTEXITCODE
+          $names = ($env:SUITES -split ',') -join '|'
+          $skipped = Select-String -Path full-tests.log -Pattern "^($names)\s+SKIP" | ForEach-Object { $_.Line.Trim() }
+          if ($skipped) {
+            Write-Host "::error::These suites still skip: $($skipped -join ' | ')"
+            if ($rc -eq 0) { $rc = 3 }
+          }
+          exit $rc
+
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-tests-logs
+          path: |
+            full-tests.log
+            tests/.run/
+          retention-days: 14
+          include-hidden-files: true

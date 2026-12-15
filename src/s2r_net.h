@@ -249,6 +249,7 @@ namespace s2r
         bool ring = true;     // netring: keep the last 8 rendered snapshots per view with their arrival time (take_ring)  // netrxwake: the relay thread also wakes when a datagram arrives, not only on put_out or the loop_ms timer
         bool files = false;
         int maxclients = 1;
+        bool hub1 = false;  // menu Host co-op with maxclients=1 and no Steam one-slot peer: run the hub with one slot (not the 1:1 netpeer relay)
         bool local_only = false;
         double slot_silent = 5;
         double slot_left = 60;

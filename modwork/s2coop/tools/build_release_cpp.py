@@ -21,6 +21,9 @@ EXE_EXT = (".exe", ".com", ".scr", ".msi")
 SCRIPT_FORBIDDEN_RE = re.compile(r"-enc(odedcommand)?\b|frombase64|invoke-webrequest|invoke-restmethod|downloadstring|downloadfile|net\.webclient|bitstransfer|\bcurl\b|\bwget\b|\biex\b|invoke-expression|windowstyle\s+hidden|-w\s+hidden", re.I)
 MANUAL_TEMPLATE = TOOLS + "/installer/MANUAL_INSTALL.md.in"
 DOC_TEMPLATES = ("README.md", "INSTALL.md")
+LICENSE_SRC = REPO + "/LICENSE"
+LICENSE_DOC = "LICENSE.txt"
+LINT_STAMP = "payload.lint_ok"
 DOC_FORBIDDEN_RE = re.compile(r"discord|fps|relay|python|lua", re.I)
 ZIP_ROOT = "NOLA-Sandstorm-Manual"
 WIN64_REL = "Stalker2/Binaries/Win64"
@@ -497,6 +500,8 @@ def strip_lua_comments(text):
 def stage_payload(out, a):
     pl = out + "/payload"
     shutil.rmtree(pl, ignore_errors=True)
+    if os.path.exists(out + "/" + LINT_STAMP):
+        os.remove(out + "/" + LINT_STAMP)
     os.makedirs(pl + "/ue4ss/Mods/NolaNative/dlls")
     os.makedirs(pl + "/ue4ss/UE4SS_Signatures")
     os.makedirs(pl + "/paks")
@@ -570,6 +575,11 @@ def payload_rows(pl):
             p = os.path.join(root, f)
             rows.append((os.path.relpath(p, pl).replace("\\", "/"), os.path.getsize(p), md5(p)))
     return sorted(rows)
+
+
+def payload_digest(rows):
+    # Identifies one payload (every path, size and md5): written to LINT_STAMP after lint passed.
+    return md5b(repr(rows).encode("utf-8"))
 
 
 def lint(out, pl, rows, src_md5, patched):
@@ -753,6 +763,14 @@ def build_manual(out, version):
             die("forbidden name in the manual zip: " + n)
     doc = text.replace("\r\n", "\n").encode("ascii")
     extra_docs = [(n, render_doc(n, consts, version)) for n in DOC_TEMPLATES]
+    # main.dll is GPL-3.0 object code: the licence text ships next to it (as is, not
+    # through render_doc: the doc checks are for our own text).
+    if not os.path.isfile(LICENSE_SRC):
+        die("licence file %s not found: the release must ship the GPL-3.0 text with main.dll" % LICENSE_SRC)
+    licence = open(LICENSE_SRC, "rb").read()
+    if b"GNU GENERAL PUBLIC LICENSE" not in licence or not licence.isascii():
+        die("%s is not the plain text GPL-3.0 licence" % LICENSE_SRC)
+    extra_docs.append((LICENSE_DOC, licence))
     sums = "".join("%s  %s\n" % (md5b(d), n) for n, d in sorted(data.items())).encode("ascii")
     zpath = out + "/NOLA-Sandstorm-Manual.zip"
     if os.path.exists(zpath):
@@ -868,7 +886,7 @@ def finish(out, version, rows):
     apath, an, anames = build_auto(out, version, data, sums, extra_docs)
     no_exe_anywhere(out, (zpath, apath))
     print("ok     no %s file and no PE file other than the shipped .dll files in %s, NOLA-Sandstorm-Manual.zip or NOLA-Sandstorm-Auto.zip" % ("/".join(EXE_EXT), out))
-    write_manifest(out, rows, ("NOLA-Sandstorm-Auto.zip", "NOLA-Sandstorm-Manual.zip", "README.md", "INSTALL.md", "MANUAL_INSTALL.md"))
+    write_manifest(out, rows, ("NOLA-Sandstorm-Auto.zip", "NOLA-Sandstorm-Manual.zip", "README.md", "INSTALL.md", "MANUAL_INSTALL.md", LICENSE_DOC))
     print("manual zip %s: %d entries, %d bytes, md5 %s" % (zpath, zn, os.path.getsize(zpath), md5(zpath)))
     print("auto zip %s: %d entries, %d bytes, md5 %s" % (apath, an, os.path.getsize(apath), md5(apath)))
     for n in anames:
@@ -925,7 +943,7 @@ def main():
     ap.add_argument("--version", default="")
     ap.add_argument("--keep-pdb", action="store_true")
     ap.add_argument("--waive", action="append", default=[])
-    ap.add_argument("--manual-only", action="store_true")
+    ap.add_argument("--manual-only", action="store_true", help="rebuild the zips, docs and MANIFEST.md from <out>/payload; needs the unchanged payload of a full build that passed lint")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--check-pak", default="")
     ap.add_argument("--check-out", default="")
@@ -959,7 +977,13 @@ def main():
     out = a.out.replace("\\", "/").rstrip("/")
     os.makedirs(out, exist_ok=True)
     if a.manual_only:
-        finish(out, a.version or "candidate", payload_rows(out + "/payload"))
+        # Only the unchanged payload of a full build that passed lint may be zipped again.
+        rows = payload_rows(out + "/payload")
+        st = out + "/" + LINT_STAMP
+        stamp = open(st, encoding="utf-8").read().split(" ", 1) if os.path.exists(st) else []
+        if not rows or len(stamp) != 2 or stamp[0] != payload_digest(rows):
+            die("--manual-only needs the unchanged payload of a full build that passed lint (%s/payload): run a full build first" % out)
+        finish(out, a.version or stamp[1], rows)
         return
     shutil.rmtree(a.work, ignore_errors=True)
     os.makedirs(a.work)
@@ -975,6 +999,8 @@ def main():
         print("%-6s %s %s" % (tag, name, detail if (detail and not ok) or name.startswith("INFO") else ""))
     if failed:
         die("lint failed: %d checks" % len(failed))
+    with open(out + "/" + LINT_STAMP, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(payload_digest(rows) + " " + version)
     finish(out, version, rows)
     shutil.rmtree(a.work, ignore_errors=True)
     print("payload files %d" % len(rows))

@@ -374,6 +374,8 @@ int main(int argc, char** argv)
         VendHit info;
         check(vendorInfo(2, info) && info.kind == "bartender" && info.obj == "BanditPonuryj", "vendorInfo returns selected vendor metadata");
         check(!vendorInfo(3, info) && !vendorInfo(999, info), "vendorInfo rejects unselected and invalid actors");
+        // Id is pop's own counter handle, never an actor address (callers with an address use *Addr).
+        check(!isVendor(0x7ff612340000ull) && !vendorInfo(0x7ff612340000ull, info), "address-like Id is not a pop Id");
         f.host = true;
         check(vendSkip(2) && !vendSkip(4), "host vendSkip");
         check(has(f, "NOLA vend: NPC em 664295,618840,287 sem espelho: bartender BanditPonuryj a 0 m"), "vendSkip log");

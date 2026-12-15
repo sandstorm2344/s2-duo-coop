@@ -344,6 +344,19 @@ public:
 XEnv g_xenv;
 
 }
+
+bool isVendorAddr(uint64_t a, double* d)
+{
+    x0::Ref r = x0::Ref::addr(a);
+    return r.valid() && isVendor(g_xenv.idOf(r), d);
+}
+
+bool vendorInfoAddr(uint64_t a, VendHit& o)
+{
+    x0::Ref r = x0::Ref::addr(a);
+    return r.valid() && vendorInfo(g_xenv.idOf(r), o);
+}
+
 }
 
 X0_MODULE(pop)

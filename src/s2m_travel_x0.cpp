@@ -253,12 +253,14 @@ class XEnv : public s2t::Env
     bool uiBusy(std::string& what) override
     {
         what.clear();
-        x0::Ref w = x0::first_of(L"InventoryNew");
-        if (w && x0::call_b(w, L"IsVisible", false))
-        {
-            what = "inventory/stash window";
-            return true;
-        }
+        // every instance: the game keeps an old trader window alive as a hidden InventoryNew and opens the stash in a
+        // new one, while first_of keeps returning the cached old one (see lockwin in s2m_items.cpp)
+        for (const x0::Ref& w : x0::all_of(L"InventoryNew", 0.5))
+            if (s2m_dlgview::shown(x0::call_b(w, L"IsInViewport", false), x0::call_b(w, L"IsVisible", false)))
+            {
+                what = "inventory/stash window";
+                return true;
+            }
         return false;
     }
     void uiWaitNote() override { x0::ui_msg("tpfui", nola_text::tx(nola_text::T::tp_ui), 8); }

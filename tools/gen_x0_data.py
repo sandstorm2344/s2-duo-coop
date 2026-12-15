@@ -241,7 +241,10 @@ def main():
     for k, t, v in rel:
         if lua.get(k) != (t, v):
             print("release default %s=%s differs from the Lua default %s" % (k, v, "%s %s" % lua[k] if k in lua else "(none)"))
-    x0 = {k: (t, v) for k, t, v in X0_FLAGS}
+    # flags_x0.tsv is also edited by hand (rows that are not in X0_FLAGS): start from the
+    # checked-in table so those defaults survive. A flag is taken out only through REMOVED.
+    x0 = read_tsv(os.path.join(DATA, "flags_x0.tsv"))
+    x0.update({k: (t, v) for k, t, v in X0_FLAGS})
     x0.update({k: (t, v) for k, t, v in rel})
     bad = [k for k in x0 if k in REMOVED]
     if bad:

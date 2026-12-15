@@ -4,6 +4,7 @@
 #include "s2m_damage.h"
 #include "s2r_x0.h"
 
+#include <cmath>
 #include <cstring>
 #include <excpt.h>
 #include <map>
@@ -88,7 +89,7 @@ class XEnv : public Env
     void fset(const char* k, const Val& v) override
     {
         if (v.t == 2) x0::fset(k, x0::Val::S(v.s), "hostcfg");
-        else if (v.n == (double)(int64_t)v.n) x0::fset(k, x0::Val::I((int64_t)v.n), "hostcfg");
+        else if (std::isfinite(v.n) && std::fabs(v.n) < 9.0e18 && v.n == std::trunc(v.n)) x0::fset(k, x0::Val::I((int64_t)v.n), "hostcfg");
         else x0::fset(k, x0::Val::F(v.n), "hostcfg");
     }
 

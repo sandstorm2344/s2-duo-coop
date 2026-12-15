@@ -22,7 +22,7 @@ static void test_texts()
     bool f = nola_steam::text(n, nola_text::Lang::en, false) == "Couldn't reach that call on Steam: this Steam account is limited and cannot join lobbies";
     n.code = s2r::steam::ENTER_NOT_NOLA;
     n.why = "not a NOLA co-op lobby";
-    bool g = nola_steam::text(n, nola_text::Lang::en, false) == "Couldn't reach that call on Steam: not a NOLA co-op lobby";
+    bool g = nola_steam::text(n, nola_text::Lang::en, false) == "Couldn't reach that call on Steam: not a NOLA Sandstorm co-op lobby";
     n.code = 4;
     bool h = nola_steam::text(n, nola_text::Lang::pt, false) == "N\xc3\xa3o deu para alcan\xc3\xa7" "ar esse chamado pela Steam: o host est\xc3\xa1 cheio";
     n.kind = K::joined;

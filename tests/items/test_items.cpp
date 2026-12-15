@@ -1627,6 +1627,17 @@ int unit()
     check(keyGet(m, "P@1,2,3", true, 1).value_or("") == "P@2,2,3" && !keyGet(m, "P@1,2,3", false, 1), "keyGet");
     auto nb = nodeBits("S2U_P_", "Medkit", 1500);
     check(nb.size() == 17 && nb[0] == "S2U_P_Medkit_512", "nodeBits");
+    {
+        // review items/F3: a stash take cancels queued deposits of exactly that SID, largest first, up to the shortfall
+        std::deque<std::string> rq{"S2U_SA_MedkitC_2", "S2U_SA_Medkit_2", "S2U_SA_MedkitC_1", "S2U_P_MedkitC_1", "S2U_SA_MedkitC_4", "S2U_SA_MedkitC_x"};
+        long long still = -1;
+        long long cut = nodeCancel(rq, "S2U_SA_", "MedkitC", 3, still);
+        check(cut == 3 && still == 4 && rq.size() == 4 && rq[0] == "S2U_SA_Medkit_2" && rq[1] == "S2U_P_MedkitC_1" && rq[2] == "S2U_SA_MedkitC_4" && rq[3] == "S2U_SA_MedkitC_x", "nodeCancel");
+        cut = nodeCancel(rq, "S2U_SA_", "Medkit", 1, still);
+        check(cut == 0 && still == 2 && rq.size() == 4, "nodeCancel: a node larger than the shortfall stays queued");
+        cut = nodeCancel(rq, "S2U_SA_", "Bandage", 5, still);
+        check(cut == 0 && still == 0 && rq.size() == 4, "nodeCancel: nothing queued for the SID");
+    }
     double x, y, z;
     check(idCoords("BP_Box_C@12,-6,0", x, y, z) && x == 12 && y == -6 && z == 0, "idCoords");
     check(tokOk("Ab_1-2.3") && !tokOk("a b") && !tokOk(""), "tokOk");
@@ -2327,6 +2338,96 @@ int takenSaveSync()
     return fails - before;
 }
 
+// Review fixes: small scenarios run in-process (like run_scen_cpp.py) and checked by their log lines.
+// Paths are the ones build_test.bat sees: it runs from tests/items.
+const char* const kRevQ = "..\\..\\data\\s2u_qitems.tsv";
+std::vector<std::string> scenLog(const std::string& name, const std::string& text)
+{
+    std::filesystem::path rp = std::filesystem::temp_directory_path() / ("nola_items_" + name);
+    std::error_code ec;
+    std::filesystem::remove_all(rp, ec);
+    std::filesystem::create_directories(rp);
+    std::string root = rp.string() + "\\";
+    std::ofstream(root + "scen.txt", std::ios::binary | std::ios::trunc) << text;
+    std::string keep = g_root;
+    g_out.clear();
+    runScenario(root + "scen.txt", root, "loot_sids.tsv", kRevQ);
+    bind(nullptr);
+    g_root = keep;
+    std::vector<std::string> r = g_out;
+    g_out.clear();
+    return r;
+}
+bool logHas(const std::vector<std::string>& lg, const std::string& a, const std::string& b = std::string())
+{
+    for (auto& l : lg)
+        if (l.find(a) != std::string::npos && (b.empty() || l.find(b) != std::string::npos)) return true;
+    return false;
+}
+
+int reviewScen()
+{
+    int before = fails;
+    if (!std::filesystem::exists(kRevQ) || !std::filesystem::exists("..\\..\\data\\s2u_drop.tsv") || !std::filesystem::exists("loot_sids.tsv"))
+    {
+        check(false, "review scenarios: data not found (test_items.exe must run from tests/items)");
+        return fails - before;
+    }
+    const std::string drop2 = "nodes 2\n@all flag idrop 1\n@all flag ground 1\n@all flag taken 1\n@all flag itake 1\n@all flag mcitems 1\n@all nodeapply 1\n@all me 5000 100 0\n";
+    {
+        // items2/F1: a medkit used while the inventory is open is not added to the next drop of a medkit
+        auto lg = scenLog("drop_after_use", drop2 +
+                                                "@c1 myinv Medkit 3\n@c1 vis 1\nrun 2\n@c1 myinv Medkit 2\nrun 2\n"
+                                                "@c1 dropitem d1 Medkit 1 5100 100 0\n@c1 ainv d1 Medkit 1\nrun 3.5\n"
+                                                "@h pickup BP_StaticItemContainer_C_s1 Medkit 1\nrun 3\n");
+        check(logHas(lg, "c1 LOG NOLA idrop: drop seen Medkit x2 "), "drop after use: the count decrease still holds the used medkit (setup)");
+        check(logHas(lg, "c1 LOG NOLA idrop: Medkit count drop says x2, the ground item holds 1: registered x1"), "drop after use: the drop is registered at what lies on the ground");
+        check(logHas(lg, "h LOG NOLA idrop: registry +1.0.1 owner=1 Medkit x1 at"), "drop after use: the host registry holds x1");
+        check(logHas(lg, "h LOG NOLA idrop: 1.0.1 got exactly 1") && !logHas(lg, "1.0.1 got 1 of 2"), "drop after use: the picker gets 1, nothing added");
+    }
+    {
+        // items2/F3: a pick-up still waiting for its correction when the world changes is not settled against the loaded save
+        auto lg = scenLog("drop_claim_reload", drop2 +
+                                                   "@h myinv Medkit 1\n@c1 myinv Medkit 3\n@c1 vis 1\nrun 1\n"
+                                                   "@c1 dropitem d1 Medkit 1 5100 100 0\nrun 3.5\n"
+                                                   "@h pickup BP_StaticItemContainer_C_s1 Medkit 1\nrun 0.3\n"
+                                                   "@h myinv Medkit 10\n@h newworld\nrun 5\n");
+        check(logHas(lg, "h LOG NOLA idrop: 1.0.1 taken by the host"), "claim reload: the host took the drop (setup)");
+        check(logHas(lg, "h LOG NOLA idrop: world changed, 1 pending pick-up claims dropped without a correction"), "claim reload: the pending claim is dropped on the world change");
+        check(!logHas(lg, "1.0.1 got 9 of 1") && !logHas(lg, "h LOG NOLA idrop: 1.0.1 got"), "claim reload: no correction against the loaded inventory");
+    }
+    {
+        // items2/F4: a full registry refuses the new drop instead of evicting (and hiding) the oldest one
+        auto lg = scenLog("drop_registry_full", drop2 +
+                                                    "@h flag idropmax 1\n@h myinv Medkit 2\n@h myinv Vodka 2\n@h vis 1\nrun 1\n"
+                                                    "@h dropitem drop1 Medkit 1 5100 100 0\nrun 3.5\n"
+                                                    "@h dropitem drop2 Vodka 1 5200 100 0\nrun 3.5\n"
+                                                    "@h hidden drop1\n");
+        check(logHas(lg, "h LOG NOLA idrop: registry +0.0.1 owner=0 Medkit x1 at"), "registry full: the first drop is registered (setup)");
+        check(logHas(lg, "h LOG NOLA idrop: registry full (1), Vodka x1 not shared"), "registry full: the second drop is refused");
+        check(!logHas(lg, "oldest entry") && !logHas(lg, "h STUB hide drop1") && logHas(lg, "h HIDDEN drop1 0"), "registry full: the first drop stays registered and visible");
+    }
+    {
+        // items/F3: the joiner takes back a deposit the host has not put in its box yet (host queue stalled): the queued
+        // deposit is cancelled, so the host reconciliation does not add it back to the book
+        auto lg = scenLog("stash_take_queued",
+                          "nodes 2\n@all flag sstash 1\n@all flag ssbox 1\n@all flag ssstrict 1\n@all flag ssreal 1\n@all flag csave 1\n"
+                          "@all flag locks 1\n@all flag itake 1\n@all flag ground 0\n@all look 1\n@all nodeapply 1\n@all me 5000 100 0\n"
+                          "@all cont BP_PlayerStash_C 1 5100 100 0\n@all ainv BP_PlayerStash_C_1 Bandage 5\nrun 30\n"
+                          "@h aa 0\n@c1 myinv Medkit 3\n@c1 open BP_PlayerStash_C_1\n@c1 vis 1\nrun 1\n"
+                          "@c1 put BP_PlayerStash_C_1 Medkit 3\nrun 0.5\n@c1 vis 0\n@c1 open -\nrun 3\n"
+                          "@c1 open BP_PlayerStash_C_1\n@c1 vis 1\nrun 1\n"
+                          "@c1 take BP_PlayerStash_C_1 Medkit 3\nrun 0.5\n@c1 vis 0\n@c1 open -\nrun 3\n"
+                          "@h aa 1\nrun 15\n@h inv BP_PlayerStash_C_1\n");
+        check(logHas(lg, "h LOG NOLA stash: o outro jogador mexeu na caixa: +Medkitx3"), "stash take queued: the host got the deposit (setup)");
+        check(logHas(lg, "h LOG NOLA stash: Medkit x3 ainda na fila da caixa: 3 cancelados na fila, 0 a dever"), "stash take queued: the queued deposit is cancelled");
+        check(!logHas(lg, "igualado", "Medkit"), "stash take queued: no reconciliation adds the medkits back");
+        check(logHas(lg, "h INV BP_PlayerStash_C_1 Bandage*5") && !logHas(lg, "h INV BP_PlayerStash_C_1", "Medkit"), "stash take queued: the host box holds no medkit");
+    }
+    std::printf("review scenarios: %s\n", fails > before ? "FAIL" : "ok");
+    return fails - before;
+}
+
 int main(int argc, char** argv)
 {
     if (argc >= 5) return runScenario(argv[1], argv[2], argv[3], argv[4]);
@@ -2337,5 +2438,6 @@ int main(int argc, char** argv)
     int si = soloItems();
     int q = questGroundPickup();
     int ts = takenSaveSync();
-    return u || r || g || gs || si || q || ts ? 1 : 0;
+    int rv = reviewScen();
+    return u || r || g || gs || si || q || ts || rv ? 1 : 0;
 }

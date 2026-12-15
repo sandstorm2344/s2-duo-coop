@@ -11,8 +11,8 @@
 
 #include <polyhook2/Detour/x64Detour.hpp>
 #include "s2x_hot.h"
-
 #include "s2x.h"
+#include "s2m_cgc.h"
 #include "s2m_cgcmc_logic.h"
 
 namespace
@@ -284,7 +284,9 @@ namespace
         static const uint8_t r[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xec, 0xd8, 0x00, 0x00, 0x00};
         static const uint8_t m[] = {0x48, 0x83, 0xec, 0x28, 0x8b, 0x05};
         uint8_t* p = exe() + 0x221f272;
-        if (!eq_seh(p, k, sizeof k) || !eq_seh(exe() + 0xd2352, r, sizeof r) || !eq_seh(exe() + 0xd1fc4, m, sizeof m))
+        // exe+0xd2352 is only called (ring_seh), not hooked here: when s2m_cgc already detoured it (this process joined as a
+        // client earlier) its prologue is a jump, and calling it still reaches the original through cgc's trampoline
+        if (!eq_seh(p, k, sizeof k) || !(eq_seh(exe() + 0xd2352, r, sizeof r) || s2m_cgc::hooked()) || !eq_seh(exe() + 0xd1fc4, m, sizeof m))
         {
             x0::log("NOLA corpsemc: bytes da decisao offline do A-Life (exe+0x221f272) diferentes do esperado: corpos so ficam online perto do host");
             return false;

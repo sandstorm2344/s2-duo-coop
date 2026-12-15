@@ -1932,7 +1932,12 @@ namespace s2m_lock
                 Ref p = x0::first_of(L"BP_Stalker2Character_C");
                 if (!p) return false;
                 Ref a = x0::call_o(p, L"GetInteractedActor");
-                return a && s2m_pop::vendorInfo(a.address(), out);
+                if (!a) return false;
+                // pop's Ids are its own counters, not addresses: go through the address entry point.
+                if (s2m_pop::vendorInfoAddr(a.address(), out)) return true;
+                // Fallback: vendor table row near the actor (covers host-only vendor copies pop skips).
+                Vec3 q;
+                return x0::call_v(a, L"K2_GetActorLocation", q) && s2m_pop::vendorNear(q.x, q.y, q.z, x0::fd("vendtr", 1500), out);
             }
 
             int answers_vis(const Ref& view) override
@@ -2035,7 +2040,7 @@ namespace s2m_lock
                     s.own = x0::is_own_body(r);
                     // Use the population module's selected vendor actor too;
                     // a trader may move outside the narrower dialogue radius.
-                    s.vendor = s2m_pop::isVendor(s.addr);
+                    s.vendor = s2m_pop::isVendorAddr(s.addr);
                     Ref c;
                     if (x0::prop<Ref>(r, "NPCComponent", c) && c)
                     {

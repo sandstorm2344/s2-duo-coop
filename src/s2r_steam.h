@@ -24,6 +24,7 @@ namespace s2r
     bool steam_find();
     void steam_session(int mode, const std::string& peer, int port);
     bool steam_host_peer(std::string& host, int& port);
+    uint64_t steam_joined_lobby();  // the lobby the Steam link is joined to as a client, 0 if none
     void steam_stop();
     int steam_stop_exit();
     void steam_invite();

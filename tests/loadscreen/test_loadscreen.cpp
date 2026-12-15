@@ -185,6 +185,27 @@ int main()
     }
     {
         lsx::In i = in0();
+        i.host = Hw::loading;
+        i.t = 150;
+        i.hubAt = 150;
+        check(lsx::gate(i) == Hold::host, "pawnless loading host: no app data for 50 s but the roster keeps coming: still waiting");
+        i.t = 219;
+        i.hubAt = 219;
+        check(lsx::gate(i) == Hold::host, "pawnless loading host: roster alive, under lsholdwait");
+        i.t = 221;
+        i.hubAt = 221;
+        check(lsx::gate(i) == Hold::gone, "pawnless loading host: roster alive but loading past lsholdwait: gone");
+        i.t = 121;
+        i.hubAt = 100;
+        check(lsx::gate(i) == Hold::gone, "loading host with no app data and no roster for lssilent: gone");
+        i = in0();
+        i.host = Hw::held;
+        i.t = 130;
+        i.hubAt = 130;
+        check(lsx::gate(i) == Hold::gone, "held host: the roster alone does not keep it alive past lssilent");
+    }
+    {
+        lsx::In i = in0();
         i.host = Hw::none;
         i.up = true;
         i.partB = true;

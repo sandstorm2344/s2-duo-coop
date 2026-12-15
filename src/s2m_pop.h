@@ -130,4 +130,9 @@ struct VendHit { std::string kind, obj; double dist = 0; };
 bool vendorInfo(Id p, VendHit& out);
 bool vendorNear(double x, double y, double z, double r, VendHit& out);
 
+// Id above is pop's own handle (a counter), not an actor address. Callers that hold a
+// UObject address use these; they map it to the Id through the production Env (s2m_pop_x0.cpp).
+bool isVendorAddr(uint64_t addr, double* distCm = nullptr);
+bool vendorInfoAddr(uint64_t addr, VendHit& out);
+
 }
