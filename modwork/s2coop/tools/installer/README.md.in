@@ -9,6 +9,7 @@ NOLA Sandstorm is a co-op mod for S.T.A.L.K.E.R. 2: Heart of Chornobyl. It is ma
 - `NOLA-Sandstorm-Manual.zip`: the same files for installing by hand, with step by step instructions inside (`MANUAL_INSTALL.md`).
 - `INSTALL.md`: how to install, host, join and uninstall.
 - `CHECKSUMS.txt` (inside both zips): the md5 checksum of every file.
+- `LICENSE.txt` (inside both zips): the GNU General Public License, version 3, that NOLA Sandstorm is released under.
 
 ## Requirements
 - The Steam copy of S.T.A.L.K.E.R. 2: Heart of Chornobyl on Windows 10 or 11.
@@ -32,3 +33,12 @@ See `INSTALL.md` for the details, the settings you can change and how to uninsta
 - Windows may ask once to allow PowerShell to make changes (administrator rights), and only when needed: when the game folder is protected, or for IP play, which adds a firewall rule.
 - Some antivirus tools flag `dwmapi.dll` or the `ue4ss` folder. This is a common false positive for the UE4SS mod loader. Add an exception for the game folder, or use the manual zip.
 - This is an unofficial fan mod. It is not made by or supported by the game's developer or publisher.
+
+## Licence and source code
+NOLA Sandstorm is a fork of NOLA (No One Left Alone). Copyright (C) 2026 Jaumn and NOLA contributors (NOLA); changes in NOLA Sandstorm, copyright (C) 2026 NOLA Sandstorm contributors.
+
+NOLA Sandstorm, including `main.dll` (the `NolaNative` mod), is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 or (at your option) any later version. It comes with ABSOLUTELY NO WARRANTY. The full licence text is in `LICENSE.txt`.
+
+The complete source code of NOLA Sandstorm is published at https://github.com/sandstorm2344/s2-duo-coop
+
+The UE4SS mod loader (`dwmapi.dll` and the `ue4ss` folder) is a separate program under the MIT licence; its licence is in `ue4ss\LICENSE`.

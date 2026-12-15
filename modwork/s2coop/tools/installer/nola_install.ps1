@@ -136,9 +136,30 @@ function PayloadFiles([string]$prefix) {
 $Journal = $null
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
+# A read-only file cannot be overwritten or deleted. Backup copies keep the
+# attribute of the original (so uninstall puts it back as it was), so they are
+# made writable again before the backup folder is deleted.
+function Clear-ReadOnly([string]$path) {
+    $a = [System.IO.File]::GetAttributes($path)
+    if ($a -band [System.IO.FileAttributes]::ReadOnly) {
+        [System.IO.File]::SetAttributes($path, ($a -band (-bnot [System.IO.FileAttributes]::ReadOnly)))
+    }
+}
+
+function Clear-ReadOnlyTree([string]$dir) {
+    foreach ($f in [System.IO.Directory]::GetFiles($dir, '*', [System.IO.SearchOption]::AllDirectories)) { Clear-ReadOnly $f }
+}
+
 function Journal-Begin([string]$dir) {
     $script:Journal = @{ Dir = $dir; State = (Join-Path $dir 'state.txt'); Seen = @{}; Counter = 0 }
-    [void][System.IO.Directory]::CreateDirectory((Join-Path $dir 'files'))
+    $filesDir = Join-Path $dir 'files'
+    # Backup copies without a journal (left by a cleanup that failed part-way)
+    # cannot be restored by anything: remove them so the new backups start clean.
+    if (-not [System.IO.File]::Exists($Journal.State) -and [System.IO.Directory]::Exists($filesDir)) {
+        Clear-ReadOnlyTree $filesDir
+        [System.IO.Directory]::Delete($filesDir, $true)
+    }
+    [void][System.IO.Directory]::CreateDirectory($filesDir)
     if (-not [System.IO.File]::Exists($Journal.State)) {
         [System.IO.File]::WriteAllText($Journal.State, "NOLA-JOURNAL 1`n", [System.Text.Encoding]::ASCII)
     }
@@ -157,8 +178,13 @@ function Journal-Touch([string]$path) {
     if ([System.IO.File]::Exists($path)) {
         $Journal.Counter++
         $name = '{0:D5}' -f $Journal.Counter
-        [System.IO.File]::Copy($path, (Join-Path (Join-Path $Journal.Dir 'files') $name), $true)
+        $bak = Join-Path (Join-Path $Journal.Dir 'files') $name
+        if ([System.IO.File]::Exists($bak)) { Clear-ReadOnly $bak }
+        [System.IO.File]::Copy($path, $bak, $true)
         Journal-Add ("F`t" + $path + "`t" + $name)
+        # The original is safe in the backup (with its attributes): a read-only
+        # original must become writable so it can be replaced or removed.
+        Clear-ReadOnly $path
     }
     else { Journal-Add ("F`t" + $path + "`t-") }
 }
@@ -564,11 +590,11 @@ function Install {
     # An earlier install is undone first, so its backup keeps the true originals.
     if ([System.IO.File]::Exists((Join-Path (BackupDir $g) 'state.txt'))) {
         Say 'An earlier NOLA or NOLA Sandstorm install was found: restoring the original files first.'
-        [void](Uninstall-From (BackupDir $g))
+        [void](Uninstall-From (BackupDir $g) $g)
     }
     if ([System.IO.File]::Exists((Join-Path (OldBackupDir $g) 'state.txt'))) {
         Say 'An install from before the NOLA rename was found: restoring the original files first.'
-        [void](Uninstall-From (OldBackupDir $g))
+        [void](Uninstall-From (OldBackupDir $g) $g)
     }
 
     Journal-Begin (BackupDir $g)
@@ -636,10 +662,24 @@ function Install {
 # ---------------------------------------------------------------------------
 # Uninstall: undo the journal, newest change first
 # ---------------------------------------------------------------------------
-function Uninstall-From([string]$bdir) {
+function Uninstall-From([string]$bdir, [string]$game) {
     $state = Join-Path $bdir 'state.txt'
     if (-not [System.IO.File]::Exists($state)) { return 1 }
     $rows = Journal-Read $state
+    # The journal lives inside the game folder and moves with it (for example
+    # Steam's "Move install folder"). Its paths were written for the folder the
+    # install was made in: point the ones inside that folder to where it is now.
+    $from = ''
+    foreach ($r in $rows) { if ($r[0] -eq 'M' -and $r[1] -eq 'game' -and $r.Count -gt 2) { $from = $r[2].TrimEnd('\') } }
+    $to = $game.TrimEnd('\')
+    if ($from.Length -gt 0 -and $to.Length -gt 0 -and -not [string]::Equals($from, $to, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Say ('The game folder has moved since that install (from ' + $from + ' to ' + $to + '): its backup is applied to the new folder.')
+        foreach ($r in $rows) {
+            if (($r[0] -eq 'F' -or $r[0] -eq 'D') -and $r.Count -gt 1 -and $r[1].StartsWith($from + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $r[1] = $to + $r[1].Substring($from.Length)
+            }
+        }
+    }
     $restored = 0
     $removed = 0
     for ($i = $rows.Count - 1; $i -ge 0; $i--) {
@@ -663,6 +703,12 @@ function Uninstall-From([string]$bdir) {
         }
         elseif ($r[0] -eq 'W') { FirewallRemove $r[1] }
     }
+    # Backup copies may be read-only (they keep the original's attributes).
+    # The copies go first and state.txt last, so a failed cleanup never leaves
+    # backups without the journal that describes them.
+    Clear-ReadOnlyTree $bdir
+    $bfiles = Join-Path $bdir 'files'
+    if ([System.IO.Directory]::Exists($bfiles)) { [System.IO.Directory]::Delete($bfiles, $true) }
     [System.IO.Directory]::Delete($bdir, $true)
     Say ('Backup replayed: ' + $restored + ' files restored, ' + $removed + ' files removed')
     return 0
@@ -697,8 +743,8 @@ function Uninstall {
     $rc1 = 1
     $rc2 = 1
     # Replay the newest install first. Its backup may contain the older mod files.
-    if ([System.IO.File]::Exists($new)) { $rc2 = Uninstall-From (BackupDir $g) }
-    if ([System.IO.File]::Exists($old)) { $rc1 = Uninstall-From (OldBackupDir $g) }
+    if ([System.IO.File]::Exists($new)) { $rc2 = Uninstall-From (BackupDir $g) $g }
+    if ([System.IO.File]::Exists($old)) { $rc1 = Uninstall-From (OldBackupDir $g) $g }
     if ($rc1 -ne 0 -and $rc2 -ne 0) { Say ('No NOLA Sandstorm install journal found in ' + (Win64 $g) + ': nothing to uninstall.'); return 1 }
 
     $ueMods = Join-Path (Win64 $g) 'ue4ss\Mods'
