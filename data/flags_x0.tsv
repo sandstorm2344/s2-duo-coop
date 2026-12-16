@@ -192,6 +192,8 @@ snetdx	f	0
 snetfiles	i	0
 snetjitter	f	0
 snetfrag	i	1
+ssxwin	i	32
+ssxretry	f	0.6
 snetring	i	1
 snetrxwake	i	1
 snetver	i	1

@@ -189,6 +189,8 @@ namespace s2r
             say(b);
         }
         c.slot_silent = x0::fd("peersilent", 5);
+        c.sx_win = (int)x0::fi("sxwin", proto::SX_INFLIGHT);
+        c.sx_retry = x0::fd("sxretry", proto::SX_RETRY);
         c.slot_left = x0::fd("peerleft", 60);
         if (c.maxclients > 1)
         {

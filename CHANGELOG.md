@@ -2,7 +2,11 @@
 
 [← Back to the overview](README.md)
 
-## NOLA Sandstorm (unreleased)
+## NOLA Sandstorm 0.1.1 (unreleased)
+
+- **Lag after a friend joins over Steam:** when a friend joined, or asked for the host's world again, the host sent its save (about 4 MB) as about 80,000 chunks over 75 s, 20 times its size. The friend's PC asked for 64 more chunks every 50 ms without waiting for the earlier ones, Steam's send buffer filled up (`SendMessageToUser failed: EResult 25` in the log), refused chunks were asked for again, and every other message from the host waited behind them. The friend's PC now keeps at most 32 chunks in flight (flag `sxwin`; a chunk not here after `sxretry` = 0.6 s is asked again), so the save goes out once, as fast as Steam delivers it. The `relay sx 10s:` log line now also counts chunks asked again (`asked_again=`), and the Steam send-failure line gives the running total of failed sends.
+
+## NOLA Sandstorm 0.1.0 (2026-12-15)
 
 First changes on top of NOLA v1.6.1 (STALKER 2 patch 2.1, Steam build 26123434).
 

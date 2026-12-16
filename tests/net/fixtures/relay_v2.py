@@ -48,6 +48,7 @@ SX_CH = 1100
 SX_WIN = 64
 SX_GAP = 0.05
 SX_RETRY = 0.6
+SX_INFLIGHT = 32  # receiver cap on chunks asked and not yet here (s2r_net.h SX_INFLIGHT, flag sxwin)
 
 class SaveXfer:
     """b167 save transfer. Client role while <dir>/sx_want.txt names an id; host role whenever a WANT arrives."""
@@ -58,7 +59,7 @@ class SaveXfer:
         self.info, self.got, self.asked, self.part = None, None, {}, None
         self.next_want, self.map_at, self.last_info_ask = 0.0, 0.0, 0.0
         self.pkg, self.pkg_key, self.pkg_id = None, None, None
-        self.stats = dict(sent=0, recv=0, done=0, crcbad=0, req=0)
+        self.stats = dict(sent=0, recv=0, done=0, crcbad=0, req=0, reask=0)
     def _load_pkg(self):
         try:
             stt = os.stat(self.p("sx_out.pkg")); key = (stt.st_mtime_ns, stt.st_size)
@@ -139,6 +140,8 @@ class SaveXfer:
     def on_info(self, obj):
         if self.want_id is None or str(obj.get("id")) != self.want_id or obj.get("st") != "ok" or self.info is not None: return
         self._start(obj)
+        for i in range(min(self.n, SX_INFLIGHT)):
+            if not self.got[i]: self.asked[i] = self.last_info_ask
     def on_chunk(self, data):
         if self.info is None or len(data) < 16: return
         wid, i = struct.unpack("<QI", data[4:16])
@@ -167,13 +170,15 @@ class SaveXfer:
         self.next_want = now + SX_GAP
         if self.info is None:
             if now - self.last_info_ask >= 0.5:
-                self.last_info_ask = now; send(pack(T_SXW, {"id": self.want_id, "r": [[0, SX_WIN - 1]]}))
+                self.last_info_ask = now; send(pack(T_SXW, {"id": self.want_id, "r": [[0, SX_INFLIGHT - 1]]}))
             return
         r, k, i = [], 0, 0
-        while i < self.n and k < SX_WIN and len(r) < 16:
+        room = SX_INFLIGHT - sum(1 for at in self.asked.values() if now - at < SX_RETRY)
+        while i < self.n and k < room and len(r) < 16:
             if not self.got[i] and now - self.asked.get(i, -1e9) >= SX_RETRY:
                 a = i
-                while i < self.n and k < SX_WIN and not self.got[i] and now - self.asked.get(i, -1e9) >= SX_RETRY:
+                while i < self.n and k < room and not self.got[i] and now - self.asked.get(i, -1e9) >= SX_RETRY:
+                    if i in self.asked: self.stats["reask"] += 1
                     self.asked[i] = now; i += 1; k += 1
                 r.append([a, i - 1])
             else:
@@ -364,7 +369,7 @@ def main(argv=None):
             print("relay stats 10s: sent=%d (%d B, max %d B, over %d B: %d) recv=%d dropped_test=%d stale=%d in.json=%d send_err=%d bad_local=%d bad_peer=%d apps_cached=%d npcs=%d"
                   % (st["sent"], st["bytes"], st["maxlen"], MTU_SAFE, st["big"], st["recv"], st["lost"], asm.stale, st["written"], st["senderr"], st["badlocal"], st["badpeer"], len(asm.apps), len(asm.npcs)), flush=True)
             if any(sx.stats.values()):
-                print("relay sx 10s: chunks sent=%d recv=%d done=%d crc_bad=%d requests=%d" % (sx.stats["sent"], sx.stats["recv"], sx.stats["done"], sx.stats["crcbad"], sx.stats["req"]), flush=True)
+                print("relay sx 10s: chunks sent=%d recv=%d done=%d crc_bad=%d requests=%d asked_again=%d" % (sx.stats["sent"], sx.stats["recv"], sx.stats["done"], sx.stats["crcbad"], sx.stats["req"], sx.stats["reask"]), flush=True)
                 for k in sx.stats: sx.stats[k] = 0
             for k in st: st[k] = 0
             last_stat = now

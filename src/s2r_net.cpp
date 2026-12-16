@@ -2596,6 +2596,9 @@ namespace s2r
             const V* st = obj.get("st");
             if (!st || st->t != V::string || st->s != "ok") return;
             start(obj);
+            // The info ask also asked for chunks 0..win_-1: they are already in flight, so the paced asks must not ask them again.
+            for (uint64_t i = 0; i < n_ && i < (uint64_t)win_; ++i)
+                if (!got_[(size_t)i]) asked_[i] = last_info_ask_;
         }
 
         void SaveXfer::on_chunk(std::string_view data)
@@ -2615,6 +2618,12 @@ namespace s2r
             for (auto g : got_)
                 if (!g) return;
             finish();
+        }
+
+        void SaveXfer::pace(int win, double retry)
+        {
+            win_ = win < 1 ? 1 : win > SX_WIN ? SX_WIN : win;
+            retry_ = !(retry >= 0.1) ? 0.1 : retry > 10 ? 10 : retry;
         }
 
         void SaveXfer::tick(double now, const Send& send)
@@ -2668,7 +2677,7 @@ namespace s2r
                     V r = V::Arr();
                     V pr = V::Arr();
                     pr.a.push_back(V::Int(0));
-                    pr.a.push_back(V::Int(SX_WIN - 1));
+                    pr.a.push_back(V::Int(win_ - 1));
                     r.a.push_back(std::move(pr));
                     o.set("r", std::move(r));
                     send(pack(T_SXW, o));
@@ -2678,19 +2687,25 @@ namespace s2r
             V r = V::Arr();
             int k = 0;
             uint64_t i = 0;
+            // Chunks asked less than retry_ s ago and not here yet are in flight: ask only for what fits under win_.
+            int fly = 0;
+            for (const auto& a : asked_)
+                if (now - a.second < retry_) ++fly;
+            const int room = win_ - fly;
             auto askable = [&](uint64_t j)
             {
                 auto it = asked_.find(j);
                 double at = it == asked_.end() ? -1e9 : it->second;
-                return !got_[(size_t)j] && now - at >= SX_RETRY;
+                return !got_[(size_t)j] && now - at >= retry_;
             };
-            while (i < n_ && k < SX_WIN && r.a.size() < 16)
+            while (i < n_ && k < room && r.a.size() < 16)
             {
                 if (askable(i))
                 {
                     uint64_t a = i;
-                    while (i < n_ && k < SX_WIN && askable(i))
+                    while (i < n_ && k < room && askable(i))
                     {
+                        if (asked_.count(i)) stats.reask++;
                         asked_[i] = now;
                         ++i;
                         ++k;
@@ -3919,6 +3934,8 @@ namespace s2r
                 say(fmt("relay: VERSION: the other game runs NOLA build %s, this game %s: co-op refused, nothing more is sent (netver)", theirs.c_str(), cfg.ver.c_str()));
             };
             proto::SaveXfer sx(cfg.dir, say);
+            sx.pace(cfg.sx_win, cfg.sx_retry);
+            say(fmt("relay sx: receiver paced: %d chunks in flight at most, asked again after %.2f s (sxwin, sxretry)", sx.win(), sx.retry()));
             std::mt19937_64 rng(std::random_device{}());
             std::uniform_real_distribution<double> uni(0.0, 1.0);
             Stats st;
@@ -4417,8 +4434,9 @@ namespace s2r
                                 (unsigned long long)crx.full_rx));
                     if (sx.stats.any())
                     {
-                        say(fmt("relay sx 10s: chunks sent=%llu recv=%llu done=%llu crc_bad=%llu requests=%llu", (unsigned long long)sx.stats.sent,
-                                (unsigned long long)sx.stats.recv, (unsigned long long)sx.stats.done, (unsigned long long)sx.stats.crcbad, (unsigned long long)sx.stats.req));
+                        say(fmt("relay sx 10s: chunks sent=%llu recv=%llu done=%llu crc_bad=%llu requests=%llu asked_again=%llu", (unsigned long long)sx.stats.sent,
+                                (unsigned long long)sx.stats.recv, (unsigned long long)sx.stats.done, (unsigned long long)sx.stats.crcbad, (unsigned long long)sx.stats.req,
+                                (unsigned long long)sx.stats.reask));
                         sx.stats = proto::SxStats{};
                     }
                     st = Stats{};

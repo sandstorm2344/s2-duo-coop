@@ -1298,7 +1298,9 @@ namespace s2r::steam
                     {
                         stt.send_err++;
                         stt.last_err = res;
-                        warn("send", fmt("SendMessageToUser failed: EResult %d (%d bytes)", res, r));
+                        // warn() prints at most one line per 5 s: the running total shows how many sends really failed
+                        // (EResult 25 = LimitExceeded: Steam's send buffer for this peer is full).
+                        warn("send", fmt("SendMessageToUser failed: EResult %d (%d bytes), %llu failed sends so far", res, r, (unsigned long long)stt.send_err));
                     }
                 }
             };
