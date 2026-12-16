@@ -6,9 +6,9 @@
 
 These come from NOLA's issue tracker and could not be fixed from the code alone. If you hit one, press **Ctrl+F10** right away (both PCs save a report), then run `collect_logs.bat` on both PCs and send the zips. If you are stuck, **Ctrl+End** gives back control.
 
-- **Stash items a joiner put in disappear, or the joiner's stash always matches the host's** ([#114](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/114)). Most useful: Ctrl+F10 right after closing the stash.
-- **An item is duplicated when both players take it from the stash at the same time** ([#93](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/93)).
-- **A weapon dropped by one player and picked up by the other can be duplicated** ([#119](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/119)). The logs show two identical drops reported at once; we need a fresh pair of reports.
+- **Stash items a joiner put in disappear, or the joiner's stash always matches the host's** ([#114](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/114)). May be fixed in 0.1.0: stash records now count the gear slots too. If you still see it, Ctrl+F10 right after closing the stash.
+- **An item is duplicated when both players take it from the stash at the same time** ([#93](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/93)). May be fixed in 0.1.0: a take behind queued deposits now cancels them or records the debt.
+- **A weapon dropped by one player and picked up by the other can be duplicated** ([#119](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/119)). The logs show two identical drops reported at once. May be fixed in 0.1.0: a drop is now capped at what is really on the ground. If you still see it, we need a fresh pair of reports.
 - **Stuck while both players butcher the same mutant** ([#100](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/100)). Ctrl+End should free you.
 - **No bolt for the joiner after the host loads a save past the prologue** ([#113](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/113)). We need the bolt's item id from a log of your game.
 - **Psy effect stays on after leaving the area or after a revive** ([#73](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/73)).
