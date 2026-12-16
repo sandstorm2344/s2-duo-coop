@@ -148,6 +148,19 @@ bool dCount(Obj pw, const std::string& sid, long long& n)
     n = 0;
     return VAL(pw) && E().invReadable(pw) && E().count(pw, sid, n);
 }
+// Pick-up side (vanish checks, claims, their correction): bag + gear slots. A weapon picked up straight into an empty
+// weapon slot raised no bag count, so the host's own pick-up read as "not my pick-up", the drop was respawned and the
+// gun was duplicated (live 2026-12-15 19:45:26, GunAK74_ST, NOLA issue #119). worn = dWorn(pw) when the caller has it.
+bool dCountP(Obj pw, const std::string& sid, long long& n, const Counts* worn = nullptr)
+{
+    if (!dCount(pw, sid, n)) return false;
+    if (F("idroppickworn", 1) == 1)
+    {
+        if (worn) n += g0(*worn, sid);
+        else n += g0(dWorn(pw), sid);
+    }
+    return true;
+}
 const DEnt* dEnt(const std::string& id)
 {
     for (auto& e : S().drop.ents) if (e.id == id) return &e;
@@ -682,12 +695,12 @@ void dropClaim(DLoc& L, double now)
     {
         long long cur = 0;
         Obj pw = E().pawn();
-        dCount(pw, L.sid, cur);
+        dCountP(pw, L.sid, cur);
         C.base = cur - L.n;
     }
     {
         long long pc = 0;
-        dCount(E().pawn(), L.sid, pc);
+        dCountP(E().pawn(), L.sid, pc);
         C.peak = std::max(C.base, pc);
     }
     if (HOST())
@@ -763,7 +776,7 @@ void dropGone(Obj pw, double now)
         if (L.chk >= 0)
         {
             long long cur = 0;
-            bool ok = dCount(pw, L.sid, cur);
+            bool ok = dCountP(pw, L.sid, cur);
             bool rose = ok && cur > L.cb;
             if (!rose && now - L.chk < cw) continue;
             L.chk = -1;
@@ -803,7 +816,7 @@ void dropGone(Obj pw, double now)
                     L.hasCbi = true;
                 }
                 long long cur = 0;
-                if (!(dCount(pw, L.sid, cur) && cur > L.cb))
+                if (!(dCountP(pw, L.sid, cur) && cur > L.cb))
                 {
                     L.chk = now;
                     continue;
@@ -1145,7 +1158,7 @@ void dropSettle(Obj pw, double now)
             gids.push_back(g->id);
         }
         long long cur = 0;
-        if (!dCount(pw, C.sid, cur))
+        if (!dCountP(pw, C.sid, cur))
         {
             LOG(sf("NOLA idrop: %s count unreadable, no correction", C.id.c_str()));
             continue;
@@ -1320,16 +1333,17 @@ void dropTick()
         for (auto& C : D.cl) if (!C.done) pk.insert(C.sid);
     Counts tb;
     int k = 0;
+    const Counts wornNow = (!want.empty() || !pk.empty()) && F("idroppickworn", 1) == 1 ? dWorn(pw) : Counts();
     for (auto& s : want)
     {
         if (++k > 12) break;
         long long c = 0;
-        if (dCount(pw, s, c)) tb[s] = c;
+        if (dCountP(pw, s, c, &wornNow)) tb[s] = c;
     }
     for (auto& s : pk)
     {
         long long c = 0;
-        if (!dCount(pw, s, c)) continue;
+        if (!dCountP(pw, s, c, &wornNow)) continue;
         for (auto& C : D.cl) if (!C.done && C.sid == s && c > C.peak) C.peak = c;
     }
     D.tb = tb;

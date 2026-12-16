@@ -2486,6 +2486,28 @@ int reviewScen()
         check(logHas(lg, "c1 LOG NOLA stash: caixa fechada: nada mudou") && !logHas(lg, "equipados ilegiveis"), "stash slot read fail at open: no op");
         check(!logHas(lg, "STUB srm Light_Duty_Helmet"), "stash slot read fail at open: the spare helmet stays");
     }
+    // NOLA issue #119, live 2026-12-15 19:45:26: a gun picked up straight into an empty weapon slot raised no bag count, so
+    // the pick-up read as "not my pick-up", the drop was respawned and the gun duplicated. The pick-up side counts the slots.
+    const std::string dr0 = "nodes 2\n@all flag idrop 1\n@all flag ground 1\n@all flag taken 1\n@all flag itake 1\n@all flag mcitems 1\n"
+                            "@all nodeapply 1\n@all me 5000 100 0\n@h myinv Medkit 1\n@h vis 1\nrun 1\n@h dropitem drop1 Medkit 1 5100 100 0\nrun 3.5\n";
+    {
+        // the host picks up its own drop and the item goes into a slot, not the bag (the live case)
+        auto lg = scenLog("drop_pick_into_slot_host", dr0 + "@h worn Medkit 0\n@h pick drop1\nrun 0.5\n@h worn Medkit 1\nrun 8\n");
+        check(logHas(lg, "h LOG NOLA idrop: 0.0.1 taken by the host"), "drop picked into a slot (host): counted as the host's pick-up");
+        check(!logHas(lg, "not my pick-up") && !logHas(lg, "will be respawned"), "drop picked into a slot (host): not respawned, no duplicate");
+    }
+    {
+        // the joiner picks up the host's drop into a slot
+        auto lg = scenLog("drop_pick_into_slot_joiner", dr0 + "@c1 worn Medkit 0\n@c1 pick BP_StaticItemContainer_C_s1\nrun 0.5\n@c1 worn Medkit 1\nrun 8\n");
+        check(logHas(lg, "c1 LOG NOLA idrop: 0.0.1 picked up here, asking the host (claim 1)"), "drop picked into a slot (joiner): claimed");
+        check(logHas(lg, "c1 LOG NOLA idrop: 0.0.1 got exactly 1"), "drop picked into a slot (joiner): the claim sees exactly one, nothing added");
+        check(!logHas(lg, "not my pick-up") && !logHas(lg, "will be respawned"), "drop picked into a slot (joiner): not respawned, no duplicate");
+    }
+    {
+        // idroppickworn=0: the old bag-only count (the bug)
+        auto lg = scenLog("drop_pick_into_slot_off", dr0 + "@all flag idroppickworn 0\n@h worn Medkit 0\n@h pick drop1\nrun 0.5\n@h worn Medkit 1\nrun 8\n");
+        check(logHas(lg, "h LOG NOLA idrop: 0.0.1 vanished next to me but my Medkit count did not rise"), "idroppickworn=0: the old bag-only count misses a pick-up into a slot");
+    }
     // items/F2: container ptake/cdeposit count bag + gear slots
     const std::string cs0 = "nodes 2\n@all flag locks 1\n@all flag taken 1\n@all flag loot 1\n@all flag ptake 1\n@all flag lootshare 1\n@all flag lscont 1\n"
                             "@all flag ground 0\n@all flag contall 1\n@h flag lockfirst 1\n@all me 5000 100 0\n@all cont BP_Box_C 1 5200 300 10\n"
