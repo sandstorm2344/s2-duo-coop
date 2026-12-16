@@ -71,6 +71,7 @@ namespace s2r
         constexpr int64_t SX_MAX_CH = 65536;
         constexpr uint64_t SX_MAX_N = 1u << 20;
         constexpr int SX_WIN = 64;
+        constexpr int SX_INFLIGHT = 32;  // default receiver cap on chunks asked and not yet here (flag sxwin, 1..SX_WIN)
         constexpr double SX_GAP = 0.05;
         constexpr double SX_RETRY = 0.6;
         constexpr double SX_REQ_LIVE = 10.0;
@@ -178,8 +179,8 @@ namespace s2r
 
         struct SxStats
         {
-            uint64_t sent = 0, recv = 0, done = 0, crcbad = 0, req = 0;
-            bool any() const { return sent || recv || done || crcbad || req; }
+            uint64_t sent = 0, recv = 0, done = 0, crcbad = 0, req = 0, reask = 0;
+            bool any() const { return sent || recv || done || crcbad || req || reask; }
         };
 
         class SaveXfer
@@ -191,6 +192,13 @@ namespace s2r
             ~SaveXfer();
             void feed(std::string_view data, const Send& send);
             void tick(double now, const Send& send);
+            // Receiver pacing: at most win chunks asked and not yet here (asked less than retry s ago). Without the cap the
+            // receiver asked SX_WIN new chunks every SX_GAP whatever had arrived (1280 chunks/s): over Steam that filled the
+            // send buffer (SendMessageToUser EResult 25), the chunks Steam refused were asked again, and a 4 MB save went out
+            // as ~80000 chunks in 75 s while every other host -> client datagram waited behind them (live 2026-12-15).
+            void pace(int win, double retry);
+            int win() const { return win_; }
+            double retry() const { return retry_; }
             SxStats stats;
 
             static void serve(const std::string& wid, const std::string& pkg, uint32_t crc, const js::V& obj, const Send& send, SxStats& stats);
@@ -218,6 +226,8 @@ namespace s2r
             std::string head_;
             std::vector<uint8_t> got_;
             std::map<uint64_t, double> asked_;
+            int win_ = SX_INFLIGHT;
+            double retry_ = SX_RETRY;
             void* part_ = nullptr;
             double next_want_ = 0, map_at_ = 0, last_info_ask_ = 0;
             bool has_pkg_ = false;
@@ -254,6 +264,8 @@ namespace s2r
         double slot_silent = 5;
         double slot_left = 60;
         double peer_gap = 0.1;
+        int sx_win = proto::SX_INFLIGHT;      // sxwin: save transfer, chunks in flight at most
+        double sx_retry = proto::SX_RETRY;    // sxretry: save transfer, s before a chunk not here is asked again
         std::set<std::string> relay_tags;
         std::string disc_name;
         std::string ver;
