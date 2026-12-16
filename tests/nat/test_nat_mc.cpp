@@ -983,6 +983,28 @@ static void t_deadpos()
     CHECK(!s2nmc::released_dead_visible(3, true) && !s2nmc::released_dead_visible(4, true) && s2nmc::released_dead_visible(4, false), "deadpos: a released dead b162/b169 copy is hidden, a live one stays visible");
     s2nmc::Pt a{10, 20}, p{15, 25};
     CHECK(s2nmc::dead_row_pos(true, a, p, true).x == 15 && s2nmc::dead_row_pos(true, a, p, false).x == 10 && s2nmc::dead_row_pos(false, a, p, true).x == 10, "deadpos: a dead row carries the pelvis, a live row the actor");
+    {
+        using A = s2nmc::DeadMoveAct;
+        auto dm = [](s2nmc::DeadMove& m, double hx, double hy, double t, double mx = 0, double my = 0, int done = 0, bool on = true)
+        { return s2nmc::dead_move(on, m, hx, hy, 0, true, mx, my, 0, t, 1.5, 150, done, 8); };
+        s2nmc::DeadMove m;
+        CHECK(dm(m, 0, 0, 10) == A::none && m.has, "deadmove: the first look takes the host body as the base");
+        CHECK(dm(m, 0, 0, 20) == A::none, "deadmove: a body that never moved is left alone");
+        CHECK(dm(m, 300, 0, 21) == A::none && dm(m, 500, 0, 22) == A::none, "deadmove: a body on the move (being carried) is not re-made yet");
+        CHECK(dm(m, 500, 0, 23.0) == A::none, "deadmove: put down 1 s ago: still waiting (natdeadmovewait 1.5 s)");
+        CHECK(dm(m, 510, 5, 23.6) == A::remake, "deadmove: lying still 1.5 s (ragdoll jitter under 25 cm), 5 m from where it lay and from this PC's copy -> re-made (live 2026-12-15)");
+        CHECK(dm(m, 510, 5, 24.0, 0, 0, 8) == A::none, "deadmove: at most natdeadmovemax re-makes per body");
+        s2nmc::DeadMove s;
+        dm(s, 0, 0, 0);
+        dm(s, 100, 0, 1);
+        CHECK(dm(s, 100, 0, 5) == A::none, "deadmove: a body moved 1 m (under natdeadmovemin 150 cm) is left alone");
+        s2nmc::DeadMove r;
+        dm(r, 0, 0, 0);
+        dm(r, 500, 0, 1);
+        CHECK(dm(r, 500, 0, 3, 480, 0) == A::rebase && dm(r, 500, 0, 4, 480, 0) == A::none, "deadmove: this PC's copy already lies at the host body: new base, no re-make");
+        s2nmc::DeadMove o;
+        CHECK(dm(o, 0, 0, 0, 0, 0, 0, false) == A::none && !o.has, "deadmove: natdeadmove=0 does nothing");
+    }
 }
 
 static void t_dead_mutant_audio()
