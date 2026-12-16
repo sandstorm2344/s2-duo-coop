@@ -555,6 +555,17 @@ class Fake : public Env
         out = f == a->inv.end() ? 0 : f->second;
         return true;
     }
+    // gear slots of the pawn (count() leaves them out, as in the game); off until a scenario sets one with "worn"
+    bool wornOk = false, wornFail = false;
+    Counts worn;
+    bool wornCounts(Obj o, Counts& out) override
+    {
+        out.clear();
+        if (!wornOk || wornFail || o != ME) return false;
+        for (auto& kv : worn)
+            if (kv.second > 0) out[kv.first] = kv.second;
+        return true;
+    }
     std::optional<long long> guid(Obj o) override
     {
         Act* a = act(o);
@@ -925,6 +936,12 @@ void cmd(Fake& F, const std::string& l, const std::vector<std::string>& w, const
     else if (c == "t") F.t = num(w[1]);
     else if (c == "me") F.acts[0].pos = {num(w[1]), num(w[2]), num(w[3])};
     else if (c == "myinv") F.acts[0].inv[w[1]] = (long long)num(w[2]);
+    else if (c == "worn")
+    {
+        F.wornOk = true;
+        F.worn[w[1]] = (long long)num(w[2]);
+    }
+    else if (c == "wornfail") F.wornFail = w[1] == "1";
     else if (c == "money") F.acts[0].money = (long long)num(w[1]);
     else if (c == "npc")
     {
@@ -2423,6 +2440,76 @@ int reviewScen()
         check(logHas(lg, "h LOG NOLA stash: Medkit x3 ainda na fila da caixa: 3 cancelados na fila, 0 a dever"), "stash take queued: the queued deposit is cancelled");
         check(!logHas(lg, "igualado", "Medkit"), "stash take queued: no reconciliation adds the medkits back");
         check(logHas(lg, "h INV BP_PlayerStash_C_1 Bandage*5") && !logHas(lg, "h INV BP_PlayerStash_C_1", "Medkit"), "stash take queued: the host box holds no medkit");
+    }
+    // items/F1: the stash ledger counts bag + gear slots (the bag count leaves the slots out)
+    const std::string ss0 = "nodes 2\n@all flag sstash 1\n@all flag ssbox 1\n@all flag ssstrict 1\n@all flag ssreal 1\n@all flag csave 1\n"
+                            "@all flag locks 1\n@all flag itake 1\n@all flag ground 0\n@all look 1\n@all nodeapply 1\n@all me 5000 100 0\n"
+                            "@all cont BP_PlayerStash_C 1 5100 100 0\n@all ainv BP_PlayerStash_C_1 Bandage 5\n";
+    const std::string ssSpare = "@all ainv BP_PlayerStash_C_1 Light_Duty_Helmet 1\n";
+    const std::string ssOpen = "@c1 open BP_PlayerStash_C_1\n@c1 vis 1\nrun 1\n";
+    const std::string ssClose = "run 0.5\n@c1 vis 0\n@c1 open -\nrun 15\n@all inv BP_PlayerStash_C_1\n";
+    {
+        // joiner drags its worn helmet from the slot into the stash: a deposit, and its own reconciliation keeps it
+        auto lg = scenLog("stash_worn_deposit", ss0 + "run 30\n@c1 worn Light_Duty_Helmet 1\n" + ssOpen +
+                                                    "@c1 worn Light_Duty_Helmet 0\n@c1 ainv BP_PlayerStash_C_1 Light_Duty_Helmet 1\n" + ssClose);
+        check(logHas(lg, "c1 LOG NOLA stash: caixa fechada: +Light_Duty_Helmetx1"), "stash worn: a slot -> box move is a deposit");
+        check(logHas(lg, "h LOG NOLA stash: o outro jogador mexeu na caixa: +Light_Duty_Helmetx1"), "stash worn: the host gets the deposit");
+        check(!logHas(lg, "-Light_Duty_Helmet"), "stash worn: no reconciliation takes the helmet out of the joiner box");
+        check(logHas(lg, "c1 INV BP_PlayerStash_C_1 Bandage*5 Light_Duty_Helmet*1") && logHas(lg, "h INV BP_PlayerStash_C_1 Bandage*5 Light_Duty_Helmet*1"), "stash worn: both boxes hold the helmet");
+    }
+    {
+        // joiner equips a helmet from the bag and drops a medkit on the ground with the stash open: the box got nothing
+        auto lg = scenLog("stash_worn_equip_drop", ss0 + "@c1 myinv Light_Duty_Helmet 1\n@c1 myinv Medkit 2\nrun 30\n@c1 worn Light_Duty_Helmet 0\n" + ssOpen +
+                                                       "@c1 myinv Light_Duty_Helmet 0\n@c1 worn Light_Duty_Helmet 1\n@c1 myinv Medkit 1\n" + ssClose);
+        check(logHas(lg, "c1 LOG NOLA stash: caixa fechada: nada mudou"), "stash equip/drop: no ledger op");
+        check(logHas(lg, "c1 LOG NOLA stash: sairam do inventario sem entrar na caixa (chao, uso), fora do livro: Medkitx1"), "stash equip/drop: the ground drop is logged, not deposited");
+        check(!logHas(lg, "mexeu na caixa"), "stash equip/drop: the host gets no op");
+        check(!logHas(lg, "h INV BP_PlayerStash_C_1", "Medkit") && !logHas(lg, "h INV BP_PlayerStash_C_1", "Light_Duty_Helmet"), "stash equip/drop: nothing is created in the host box");
+    }
+    {
+        // joiner unequips its helmet into the bag while the shared box holds a spare of the same SID: not a take
+        auto lg = scenLog("stash_worn_unequip", ss0 + ssSpare + "run 30\n@c1 worn Light_Duty_Helmet 1\n" + ssOpen +
+                                                    "@c1 worn Light_Duty_Helmet 0\n@c1 myinv Light_Duty_Helmet 1\n" + ssClose);
+        check(logHas(lg, "c1 LOG NOLA stash: caixa fechada: nada mudou"), "stash unequip: no ledger op");
+        check(!logHas(lg, "-Light_Duty_Helmet") && !logHas(lg, "STUB srm Light_Duty_Helmet"), "stash unequip: the spare helmet is not taken out");
+        check(logHas(lg, "h INV BP_PlayerStash_C_1 Bandage*5 Light_Duty_Helmet*1") && logHas(lg, "c1 INV BP_PlayerStash_C_1 Bandage*5 Light_Duty_Helmet*1"), "stash unequip: both boxes keep the spare");
+    }
+    {
+        // the slot read fails at the close: the open's slots are reused, so the worn helmet does not look deposited
+        auto lg = scenLog("stash_worn_close_fail", ss0 + "run 30\n@c1 worn Light_Duty_Helmet 1\n" + ssOpen + "@c1 wornfail 1\n" + ssClose);
+        check(logHas(lg, "c1 LOG NOLA stash: equipados ilegiveis no fechamento, uso os da abertura"), "stash slot read fail at close: logged");
+        check(logHas(lg, "c1 LOG NOLA stash: caixa fechada: nada mudou") && !logHas(lg, "sairam do inventario"), "stash slot read fail at close: no op, nothing counted as left");
+    }
+    {
+        // the slot read fails at the open: slots stay out of both snapshots, so the worn helmet does not look taken
+        auto lg = scenLog("stash_worn_open_fail", ss0 + ssSpare + "run 30\n@c1 worn Light_Duty_Helmet 1\n@c1 wornfail 1\n" + ssOpen + "@c1 wornfail 0\n" + ssClose);
+        check(logHas(lg, "c1 LOG NOLA stash: caixa fechada: nada mudou") && !logHas(lg, "equipados ilegiveis"), "stash slot read fail at open: no op");
+        check(!logHas(lg, "STUB srm Light_Duty_Helmet"), "stash slot read fail at open: the spare helmet stays");
+    }
+    // items/F2: container ptake/cdeposit count bag + gear slots
+    const std::string cs0 = "nodes 2\n@all flag locks 1\n@all flag taken 1\n@all flag loot 1\n@all flag ptake 1\n@all flag lootshare 1\n@all flag lscont 1\n"
+                            "@all flag ground 0\n@all flag contall 1\n@h flag lockfirst 1\n@all me 5000 100 0\n@all cont BP_Box_C 1 5200 300 10\n"
+                            "@all ainv BP_Box_C_1 A012A 30\n@all flag cdeposit 1\n";
+    const std::string csOpen = "@h open BP_Box_C_1\n@h vis 1\nrun 1\n";
+    const std::string csClose = "run 0.5\n@h vis 0\n@h open -\nrun 4\n";
+    const std::string c1Look = "@c1 open BP_Box_C_1\n@c1 vis 1\nrun 1\n@c1 inv BP_Box_C_1\n@c1 vis 0\n@c1 open -\nrun 4\n";
+    {
+        // host drags its worn helmet from the slot into a crate: a cput key; the joiner sees it and the host reopen keeps it
+        auto lg = scenLog("cont_worn_deposit", cs0 + "@h worn Light_Duty_Helmet 1\nrun 0.5\n" + csOpen +
+                                                   "@h worn Light_Duty_Helmet 0\n@h ainv BP_Box_C_1 Light_Duty_Helmet 1\n" + csClose + c1Look + csOpen +
+                                                   "@h inv BP_Box_C_1\n" + csClose);
+        check(logHas(lg, "h LOG NOLA cdeposit: posto no recipiente 60E63E8B813B51B0: Light_Duty_Helmetx1"), "container worn: a slot -> crate move is a deposit");
+        check(!logHas(lg, "ctake@"), "container worn: no take");
+        check(logHas(lg, "c1 INV BP_Box_C_1 A012A*30 Light_Duty_Helmet*1"), "container worn: the joiner copy gets the helmet");
+        check(!logHas(lg, "-[Light_Duty_Helmetx1]") && logHas(lg, "h INV BP_Box_C_1 A012A*30 Light_Duty_Helmet*1"), "container worn: the host reopen does not delete the helmet");
+    }
+    {
+        // host unequips its helmet into the bag while looting a crate that holds the same helmet: not a take
+        auto lg = scenLog("cont_worn_unequip", cs0 + "@all ainv BP_Box_C_1 Light_Duty_Helmet 1\n@h worn Light_Duty_Helmet 1\nrun 0.5\n" + csOpen +
+                                                   "@h worn Light_Duty_Helmet 0\n@h myinv Light_Duty_Helmet 1\n" + csClose + c1Look);
+        check(logHas(lg, "h LOG NOLA ptake: recipiente 60E63E8B813B51B0 fechado sem tirar nada"), "container unequip: closed without a take");
+        check(!logHas(lg, "ctake@"), "container unequip: no ctake key");
+        check(!logHas(lg, "-[Light_Duty_Helmetx1]") && logHas(lg, "c1 INV BP_Box_C_1 A012A*30 Light_Duty_Helmet*1"), "container unequip: the joiner copy keeps the crate helmet");
     }
     std::printf("review scenarios: %s\n", fails > before ? "FAIL" : "ok");
     return fails - before;

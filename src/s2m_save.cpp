@@ -119,6 +119,7 @@ namespace s2m_save
             int hs = 0, kh = -1;
             double at = 0;
             bool asked = false;
+            bool held = false;
         };
         struct Early
         {
@@ -1808,6 +1809,17 @@ namespace s2m_save
         {
             if (!N.wp || N.sx) return;
             Wp& W = *N.wp;
+            // The load-screen hold (s2m_lshold) owns sx_want.txt and sx_in.pkg while it waits for its own world request: writing the
+            // want here would delete its package and switch the relay away from it. Ask (again) once the hold has released.
+            if (E->lshHolding())
+            {
+                if (!W.held) L(F("NOLA wpkg: world package of host save #%d waits for the load-screen hold to end (it owns sx_want.txt)%s", W.hs, W.asked ? "; asked again after it" : ""));
+                W.held = true;
+                W.asked = false;
+                W.at = t;
+                return;
+            }
+            W.held = false;
             if (!W.asked)
             {
                 if (!E->sxWant(W.id)) { L("NOLA wpkg: sx_want.txt not written: world package of save #" + std::to_string(W.hs) + " dropped"); N.wp.reset(); return; }

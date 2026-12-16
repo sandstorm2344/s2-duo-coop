@@ -19,6 +19,7 @@
 extern "C" bool s2m_solo_join_pass(int on, int* asked, int* allowed, unsigned* mask);
 extern "C" bool s2m_ls_before_load();
 extern "C" int s2m_lsh_self_loads();
+extern "C" bool s2m_lsh_holding();
 
 extern "C" {
 bool s2m_save_no_info(std::string*, std::string*, std::string*, std::string*) { return false; }
@@ -539,6 +540,7 @@ public:
         return true;
     }
     int selfLoads() override { return s2m_lsh_self_loads(); }
+    bool lshHolding() override { return s2m_lsh_holding(); }
     int loadBegins(std::string& guid) override
     {
         char g[40] = {};
