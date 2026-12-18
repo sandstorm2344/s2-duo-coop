@@ -14,6 +14,9 @@ on:
       - 'cppbuild/**'
       - 'data/**'
       - 'assets/**'
+      - 'modwork/s2coop/tools/installer/**'
+      - 'modwork/s2coop/tools/build_release_cpp.py'
+      - 'modwork/s2coop/tools/package_release.py'
       - '.github/workflows/build.yml'
   pull_request:
     branches: [main]
@@ -22,6 +25,9 @@ on:
       - 'cppbuild/**'
       - 'data/**'
       - 'assets/**'
+      - 'modwork/s2coop/tools/installer/**'
+      - 'modwork/s2coop/tools/build_release_cpp.py'
+      - 'modwork/s2coop/tools/package_release.py'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -114,4 +120,58 @@ jobs:
         with:
           name: s2-duo-coop-dll-${{ github.sha }}
           path: dist/
+          retention-days: 30
+
+  # Turns the DLL into the installable release: NOLA-Sandstorm-Auto.zip (install.bat) and
+  # NOLA-Sandstorm-Manual.zip, with modwork/s2coop/tools/package_release.py. The pak and the
+  # UE4SS files are not in this repo (the pak is made from the game's own files): they come
+  # from the NOLA v1.6.1 release package this fork is based on, checked against a pinned sha256.
+  package:
+    needs: dll
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NOLA_BASE_URL: https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/releases/download/v1.6.1/NOLA-Auto.zip
+      REPAK_TAG: v0.2.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: s2-duo-coop-dll-${{ github.sha }}
+          path: dll
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/repak
+          key: repak-${{ runner.os }}-${{ env.REPAK_TAG }}
+
+      - name: repak
+        run: |
+          if [ ! -x ~/.cargo/bin/repak ]; then
+            cargo install --locked --git https://github.com/trumank/repak --tag "$REPAK_TAG" repak_cli
+          fi
+          ~/.cargo/bin/repak --version
+
+      - name: NOLA v1.6.1 base package
+        run: curl -fsSL --retry 3 -o "$RUNNER_TEMP/NOLA-Auto.zip" "$NOLA_BASE_URL"
+
+      - name: Build the release package
+        run: |
+          python3 -I modwork/s2coop/tools/package_release.py \
+            --dll dll/NolaNative.dll \
+            --base "$RUNNER_TEMP/NOLA-Auto.zip" \
+            --repak ~/.cargo/bin/repak \
+            --work "$RUNNER_TEMP/work" \
+            --version "dev-${GITHUB_SHA::7}" \
+            release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOLA-Sandstorm-dev-${{ github.sha }}
+          path: |
+            release/NOLA-Sandstorm-Auto.zip
+            release/NOLA-Sandstorm-Manual.zip
+            release/MANIFEST.md
+          compression-level: 0
           retention-days: 30
