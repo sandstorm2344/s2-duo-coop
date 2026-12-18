@@ -396,6 +396,8 @@ ssteamice	i	7
 ssteaminvite	i	1
 ssteamjoin	i	1
 ssteamroute	f	10
+ssteamratemin	i	524288
+ssteamratemax	i	524288
 ssteamtag	s	nola-dev
 ssxhsave	i	1
 ssxhsavegap	f	20

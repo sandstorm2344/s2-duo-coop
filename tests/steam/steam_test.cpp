@@ -467,6 +467,7 @@ int main()
         {
             ra(3, 3, 12, 0);
             check("steamroute: session with no POP relay -> peer, state, ping, via DIRECT", wait_for([&] { return la.has("steamroute: peer 76561198000000002 state 3 ping 12 ms via DIRECT"); }, 2));
+            check("steamrate: the rate, queue and send errors are logged with the route", wait_for([&] { return la.has("steamrate: peer 76561198000000002 send_rate=0 B/s out=0 B/s pending=0 B (+0 reliable) queue=0 ms send_err="); }, 2));
             ra(3, 3, 41, ('f' << 16) | ('r' << 8) | 'a');
             check("steamroute: relayed session -> via relay POP <code>", wait_for([&] { return la.has("steamroute: peer 76561198000000002 state 3 ping 41 ms via relay POP fra"); }, 2));
             ra(3, 1, 41, ('f' << 16) | ('r' << 8) | 'a');
