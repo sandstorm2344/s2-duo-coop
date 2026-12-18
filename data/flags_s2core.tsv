@@ -228,6 +228,7 @@ sidropm	i	8000
 sidropr	i	400
 sidroprb	i	1
 sidropworn	i	1
+sidroppickworn	i	1
 sien	i	0
 sienanim	i	0
 sienhatch	i	0

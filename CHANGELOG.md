@@ -4,6 +4,8 @@
 
 ## NOLA Sandstorm 0.1.1 (unreleased)
 
+- **A dropped gun duplicated when picked up (NOLA issue [#119](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/119)):** a weapon picked up straight into an empty weapon slot did not raise the bag count, so the mod decided someone else had taken it and spawned the drop again. Picking up a drop now counts the gear slots too (flag `idroppickworn`), as dropping already did.
+- **A body the host carried stayed where it died on the joiner's screen:** the joiner placed its copy of a body once, 3 s after death. Once the host puts a body down and it has lain still for 1.5 s more than 1.5 m from where it was, the joiner's copy is now made again there (flags `natdeadmove`, `natdeadmovewait`, `natdeadmovemin`, `natdeadmovemax`). While the body is being carried, the joiner still sees it where it was.
 - **Lag after a friend joins over Steam:** when a friend joined, or asked for the host's world again, the host sent its save (about 4 MB) as about 80,000 chunks over 75 s, 20 times its size. The friend's PC asked for 64 more chunks every 50 ms without waiting for the earlier ones, Steam's send buffer filled up (`SendMessageToUser failed: EResult 25` in the log), refused chunks were asked for again, and every other message from the host waited behind them. The friend's PC now keeps at most 32 chunks in flight (flag `sxwin`; a chunk not here after `sxretry` = 0.6 s is asked again), so the save goes out once, as fast as Steam delivers it. The `relay sx 10s:` log line now also counts chunks asked again (`asked_again=`), and the Steam send-failure line gives the running total of failed sends.
 
 ## NOLA Sandstorm 0.1.0 (2026-12-15)
