@@ -76,8 +76,9 @@ double g_kind = -1;
 int g_props = -1;
 int g_dupfix = -1;
 int g_clsbind = -1;
-        int g_ci = -1, g_cs = -1, g_nv = -1, g_qg = -1, g_fd = -1, g_da = -1, g_hk = -1, g_dk = -1, g_dp = -1, g_il = -1, g_ck = -1, g_wd = -1, g_rh = -1, g_far = -1;
+        int g_ci = -1, g_cs = -1, g_nv = -1, g_qg = -1, g_fd = -1, g_da = -1, g_hk = -1, g_dk = -1, g_dp = -1, g_dmv = -1, g_dmx = -1, g_il = -1, g_ck = -1, g_wd = -1, g_rh = -1, g_far = -1;
         double g_farDead = -1;
+        double g_dmw = -1, g_dmm = -1;
 
         uint64_t addr(const Ref& r) { return r.valid() ? r.address() : 0; }
         uint64_t local_pawn() { return addr(first_of(L"BP_Stalker2Character_C")); }
@@ -544,6 +545,15 @@ int g_clsbind = -1;
                 g_dp = dp;
                 s2nat::cfg_deadpos(dp);
                 logf("NOLA natdeadpos: natdeadpos=%d (1 = the host sends the pelvis position of a dead NPC, a client dead copy lying farther than its body length from it is re-made at the host corpse, a local actor flagged Garbage or Unreachable is no local body so a copy lost far away is re-made, and a released dead copy is hidden; 0 = old behaviour)", dp);
+            }
+            int dmv = fi("natdeadmove", 1) == 1 ? 1 : 0;
+            int dmx = (int)fi("natdeadmovemax", 8);
+            double dmw = fd("natdeadmovewait", 1.5), dmm = fd("natdeadmovemin", 150.0);
+            if (dmv != g_dmv || dmx != g_dmx || dmw != g_dmw || dmm != g_dmm)
+            {
+                g_dmv = dmv; g_dmx = dmx; g_dmw = dmw; g_dmm = dmm;
+                s2nat::cfg_deadmove(dmv, dmw, dmm, dmx);
+                logf("NOLA natdeadmove: natdeadmove=%d wait=%.1f s min=%.0f cm max=%d (1 = when the host moves a body after this PC placed its dead copy, for example carries it and puts it down, the copy is re-made at the host body once that body has lain still for natdeadmovewait s more than natdeadmovemin cm from where it lay, at most natdeadmovemax times per body; 0 = the copy stays where the NPC died)", dmv, dmw, dmm, dmx);
             }
             int wd = fi("natwide", 1) == 1 ? 1 : 0;
             if (wd != g_wd)

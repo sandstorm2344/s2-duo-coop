@@ -794,6 +794,49 @@ namespace s2nmc
 
     inline bool dead_corpse_ok(bool on, float distCm, float halfHeightCm) { return !on || distCm <= 4.f * halfHeightCm; }
 
+    // natdeadmove: the host moved a body after this PC placed its dead copy (picked it up, carried it, put it down: live
+    // 2026-12-15, the joiner kept seeing the body where it died). The copy is checked against the host row only once, 3 s
+    // after death (dead_corpse_ok), so a later move was never shown. dead_move watches the host body from the time the copy
+    // settled: once that body has lain still for wait s more than minMove cm (3D) from where it lay then, and this PC's copy
+    // is also more than minMove cm from it, the copy is re-made at the host body, at most maxN times per body.
+    struct DeadMove
+    {
+        bool has = false;
+        double bx = 0, by = 0, bz = 0;  // host body when the copy settled
+        double lx = 0, ly = 0, lz = 0;  // host body at the last row that moved it
+        double stillAt = -1;
+    };
+    enum class DeadMoveAct { none, remake, rebase };
+    inline DeadMoveAct dead_move(bool on, DeadMove& m, double hx, double hy, double hz, bool mineOk, double mx, double my, double mz, double now, double wait,
+                                 double minMove, int done, int maxN)
+    {
+        if (!on) return DeadMoveAct::none;
+        if (!m.has)
+        {
+            m.has = true;
+            m.bx = m.lx = hx; m.by = m.ly = hy; m.bz = m.lz = hz;
+            m.stillAt = now;
+            return DeadMoveAct::none;
+        }
+        const double still = 25;  // cm a row may jitter (ragdoll settling, rounding) and still count as lying still
+        if (std::fabs(hx - m.lx) > still || std::fabs(hy - m.ly) > still || std::fabs(hz - m.lz) > still)
+        {
+            m.lx = hx; m.ly = hy; m.lz = hz;
+            m.stillAt = now;
+            return DeadMoveAct::none;
+        }
+        if (now - m.stillAt < wait) return DeadMoveAct::none;
+        auto d3 = [](double ax, double ay, double az, double bx, double by, double bz) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by) + (az - bz) * (az - bz)); };
+        if (d3(hx, hy, hz, m.bx, m.by, m.bz) <= minMove) return DeadMoveAct::none;
+        if (mineOk && d3(hx, hy, hz, mx, my, mz) <= minMove)
+        {
+            // This PC's copy already lies at the host body: take its place as the new base.
+            m.bx = hx; m.by = hy; m.bz = hz;
+            return DeadMoveAct::rebase;
+        }
+        return done < maxN ? DeadMoveAct::remake : DeadMoveAct::none;
+    }
+
     inline bool released_dead_visible(int how, bool dead) { return !dead; }
 
     struct DeadMutantAudio

@@ -276,6 +276,10 @@ namespace
         int natfd = 1;
         int natdeadall = 1;
         int natdeadpos = 1;
+        int natdeadmove = 1;
+        double natdeadmovewait = 1.5;
+        double natdeadmovemin = 150;
+        int natdeadmovemax = 8;
         int natlegs = 1;
         int natmbh = 1;
         int natqgsafe = 1;
@@ -4053,6 +4057,8 @@ namespace
         double lx = 0, ly = 0, lz = 0;
         int hgtLog = 0;
         int deadRm = 0;
+        int deadMv = 0;              // natdeadmove: copies re-made because the host moved the body
+        s2nmc::DeadMove dmv;
     };
     struct Grave { WRef r; int32_t luid = 0; double at = 0; int step = 0; };
     struct Pend { int32_t key = 0; double x = 0, y = 0, z = 0, at = 0; int ci = -1; std::unordered_set<UObject*> before; };
@@ -7042,6 +7048,7 @@ namespace
             K.graves.push_back(std::move(g));
         }
         e.takeAt = 0; e.hgtLog = 0; e.failUntil = 0;
+        e.dmv = {};
     }
 
     auto dead_out(Ent& e, UObject* a, double now) -> void
@@ -9187,6 +9194,24 @@ namespace
                             ++it; continue;
                         }
                     }
+                    if (e.hgtLog && C.natdeadpos && C.natdeadmove && !e.corpseRestore.pending)
+                    {
+                        double px = 0, py = 0, pz = 0;
+                        bool mine = pelvis_of(a, px, py, pz);
+                        s2nmc::DeadMoveAct act = s2nmc::dead_move(true, e.dmv, e.h.x, e.h.y, e.h.zg + e.hh, mine, px, py, pz, now, C.natdeadmovewait,
+                                                                  C.natdeadmovemin, e.deadMv, C.natdeadmovemax);
+                        if (act == s2nmc::DeadMoveAct::remake)
+                        {
+                            ++e.deadMv;
+                            double dch = mine ? std::sqrt((px - e.h.x) * (px - e.h.x) + (py - e.h.y) * (py - e.h.y) + (pz - (e.h.zg + e.hh)) * (pz - (e.h.zg + e.hh))) : -1;
+                            char mb[260];
+                            snprintf(mb, sizeof mb, "NOLA natdeadmove: the host moved the body of host uid=%d (_%s) and it lies still again: this copy is %.0f cm from it -> re-made there (%d of %d)",
+                                     e.h.uid, e.h.nm.c_str(), dch, e.deadMv, C.natdeadmovemax);
+                            logl(mb);
+                            dead_remake(e, a, dch, now);
+                            ++it; continue;
+                        }
+                    }
                     if (ready) e.corpseRestore.pending = false;
                     if (e.killTry == 0 && now - e.killAt >= 2 && alive_of(a))
                     { e.killTry = 1; unkillable(e.luid, false); kill_copy(g_dc, a, e.luid, true); }
@@ -10508,6 +10533,13 @@ namespace s2nat
     void cfg_hotkeep(int on) { C.nathotkeep = on ? 1 : 0; }
     void cfg_deadkeep(int on) { C.natdeadkeep = on ? 1 : 0; }
     void cfg_deadpos(int on) { C.natdeadpos = on ? 1 : 0; }
+    void cfg_deadmove(int on, double wait, double minMove, int maxN)
+    {
+        C.natdeadmove = on ? 1 : 0;
+        C.natdeadmovewait = wait >= 0.2 ? wait : 0.2;
+        C.natdeadmovemin = minMove >= 50 ? minMove : 50;
+        C.natdeadmovemax = maxN >= 0 ? maxN : 0;
+    }
     void gc_keep(std::vector<uint64_t>& out)
     {
         std::vector<std::pair<bool, uint64_t>> v;

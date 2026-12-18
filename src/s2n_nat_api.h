@@ -61,6 +61,7 @@ namespace s2nat
     void cfg_hotkeep(int on);
     void cfg_deadkeep(int on);
     void cfg_deadpos(int on);
+    void cfg_deadmove(int on, double wait, double minMove, int maxN);
     void gc_keep(std::vector<uint64_t>& out);
     void cfg_wide(int on);
     void cfg_rhost(int on);
