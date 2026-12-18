@@ -2,7 +2,11 @@
 
 [← Back to the overview](README.md)
 
-## NOLA Sandstorm 0.1.1 (unreleased)
+## NOLA Sandstorm 0.1.2 (2026-12-18)
+
+- **Lag in fights while the host saves:** every host save sends the joiner a fresh copy of the world (about 4.7 MB). In a fight the game data alone was about 130 KB/s, and with a world transfer on top Steam's send rate was not enough: Steam refused sends again (`SendMessageToUser failed: EResult 25`) and everything for the joiner waited behind them. Steam's send rate is now set to 512 KB/s (flags `steamratemin`, `steamratemax`; 0 = Steam's default), and every 10 s a `steamrate:` log line shows the rate Steam uses, what it sends, what waits in its queue and the send errors.
+
+## NOLA Sandstorm 0.1.1 (2026-12-18)
 
 - **A dropped gun duplicated when picked up (NOLA issue [#119](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/119)):** a weapon picked up straight into an empty weapon slot did not raise the bag count, so the mod decided someone else had taken it and spawned the drop again. Picking up a drop now counts the gear slots too (flag `idroppickworn`), as dropping already did.
 - **A body the host carried stayed where it died on the joiner's screen:** the joiner placed its copy of a body once, 3 s after death. Once the host puts a body down and it has lain still for 1.5 s more than 1.5 m from where it was, the joiner's copy is now made again there (flags `natdeadmove`, `natdeadmovewait`, `natdeadmovemin`, `natdeadmovemax`). While the body is being carried, the joiner still sees it where it was.
