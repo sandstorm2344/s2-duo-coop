@@ -309,9 +309,10 @@ namespace x0::in
             for (size_t i = 0; i < rows.size(); ++i) run[i] = i;
             std::stable_sort(run.begin(), run.end(), [this](size_t a, size_t b) { return rows[a].order < rows[b].order; });
         }
-        for (size_t k = 0; k < run.size(); ++k)
+        // A row that registers another row clears run (every()): walk a copy, or the rest of this tick's rows are skipped.
+        const std::vector<size_t> order = run;
+        for (size_t i : order)
         {
-            size_t i = run[k];
             Row& r = rows[i];
             if (r.off) continue;
             if (r.r == Rate::t100 && !do100) continue;

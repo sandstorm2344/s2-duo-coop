@@ -1157,7 +1157,7 @@ namespace x0
         if (P.state == Peer::silent)
         {
             double k = fd("netlockkeep", 0);
-            bool keep = k > 0 && (tag == "LK" || tag == "K") && now() - P.silent_at < k;
+            bool keep = k > 0 && !P.left && (tag == "LK" || tag == "K") && now() - P.silent_at < k;  // a player who left holds no locks
             if (!keep) return false;
         }
         if (!P.live) return false;

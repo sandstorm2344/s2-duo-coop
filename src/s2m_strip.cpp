@@ -453,6 +453,15 @@ namespace s2m_strip
 
         namespace up
         {
+            // The save can come from the other PC: nested records must not run this thread out of stack.
+            struct Deep
+            {
+                static auto n() -> int& { thread_local int v = 0; return v; }
+                explicit Deep(R& r) { if (++n() > 512) { --n(); throw Unk("records nested too deep at " + hex8(r.p)); } }
+                ~Deep() { --n(); }
+                Deep(const Deep&) = delete;
+                Deep& operator=(const Deep&) = delete;
+            };
             auto cond(R& r) -> void;
 
             auto vec16(R& r) -> void { r.u16a_blk(24); }
@@ -565,6 +574,7 @@ namespace s2m_strip
             }
             auto cond(R& r) -> void
             {
+                Deep deep(r);
                 if (!r.boolv()) return;
                 uint32_t t = r.u32();
                 switch (t)
@@ -682,6 +692,7 @@ namespace s2m_strip
             auto e82e984(R& r) -> void { sida(r); sida(r); sida(r); sida(r); r.u8(); }
             auto e82eaa5(R& r) -> void
             {
+                Deep deep(r);
                 r.sidref(); r.u32(); r.u8();
                 r.arr([&] { e82eaa5(r); });
             }

@@ -79,11 +79,13 @@ namespace x0::in
 
         Ref local_pawn() { return first_of(L"BP_Stalker2Character_C"); }
 
+#ifndef S2X_RELEASE
         void toggle()
         {
             g_on = !g_on;
             log(std::string("NUM0: ponte ") + (g_on ? "true" : "false"));
         }
+#endif
 
         // Paired report (NOLA Sandstorm): the report key on one PC asks the other PC for its side too, so a co-op bug comes
         // with both logs. The id goes out in tag RPT for kRptSecs after the press; the other PC writes one report per id.
@@ -149,7 +151,9 @@ namespace x0::in
         {
             if (g_keyed) return;
             g_keyed = true;
-            key(Mod::x0, VK_NUMPAD0, [] { toggle(); });
+#ifndef S2X_RELEASE
+            key(Mod::x0, VK_NUMPAD0, [] { toggle(); });  // dev only: one press by accident cut the co-op link with nothing on screen
+#endif
             int rk = (int)fi("reportkey", VK_F10);
             if (rk > 0) key(Mod::x0, rk, [] { report_key(); }, {VK_CONTROL});
             if (fi("reportpair", 1) == 1)

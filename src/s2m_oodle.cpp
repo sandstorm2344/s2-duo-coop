@@ -107,6 +107,8 @@ namespace s2m_oodle
         s2m_wsplice::Codec c;
         c.dec = [](const std::string& st, uint32_t rawSize, std::string& raw, std::string& err) -> bool {
             if (!check()) { err = g_err; return false; }
+            // The size is read from the file header, and the file can come from the other PC. Real saves unpack to well under 100 MB.
+            if (rawSize > (512u << 20)) { err = "save says it unpacks to " + std::to_string(rawSize) + " bytes: refused"; return false; }
             raw.assign((size_t)rawSize + 64, '\0');
             bool ok = false;
             if (!dec_seh(reinterpret_cast<DecFn>(exe() + kDec), raw.data(), (int64_t)rawSize, st.data(), (int64_t)st.size(), ok)) { err = "Oodle decode faulted"; return false; }
