@@ -277,9 +277,9 @@ namespace
         int natdeadall = 1;
         int natdeadpos = 1;
         int natdeadmove = 1;
-        double natdeadmovewait = 1.5;
+        double natdeadmovewait = 3;
         double natdeadmovemin = 150;
-        int natdeadmovemax = 8;
+        int natdeadmovemax = 20;
         int natlegs = 1;
         int natmbh = 1;
         int natqgsafe = 1;
@@ -611,11 +611,12 @@ namespace
         auto get(double a) -> UObject*
         {
             auto p = static_cast<uintptr_t>(a);
-            if (p != addr)
-            {
-                addr = p; real = false; r.reset();
-                if (p && real_obj(reinterpret_cast<void*>(p))) { real = true; r.set(reinterpret_cast<UObject*>(p)); }
-            }
+            if (p == addr && real)
+                if (UObject* o = r.get()) return o;
+            // A new address, or the object there died: a new one can live at the same address (pawn after a reload), so look again.
+            if (p == addr && !p) return nullptr;
+            addr = p; real = false; r.reset();
+            if (p && real_obj(reinterpret_cast<void*>(p))) { real = true; r.set(reinterpret_cast<UObject*>(p)); }
             return real ? r.get() : nullptr;
         }
     };
@@ -4061,12 +4062,14 @@ namespace
         s2nmc::DeadMove dmv;
     };
     struct Grave { WRef r; int32_t luid = 0; double at = 0; int step = 0; };
+    struct Moved { WRef r; int32_t key = 0, luid = 0; int how = 0; double hh = 0, at = 0; };  // natdeadmove: old copy, shown until the new one is
     struct Pend { int32_t key = 0; double x = 0, y = 0, z = 0, at = 0; int ci = -1; std::unordered_set<UObject*> before; };
     struct IdxE { FName nm; int32_t uid = 0, pid = 0; int ci = -1; double seen = 0; std::string qg; double qgAt = -100; int qgN = 0; WRef ref; };
     struct CliSt
     {
         std::unordered_map<int32_t, Ent> E;
         std::vector<Grave> graves;
+        std::vector<Moved> moved;
         bool pending = false;
         Pend pend;
         std::unordered_map<int32_t, double> burn;
@@ -5913,6 +5916,11 @@ namespace
             float hp0 = c_float(me, STR("GetHP"), 0.f);
             if (!alive_of(me) || hp0 <= 0) { ++g_dcDead; continue; }
             if (now < g_dcProtUntil) { ++g_dcProt; continue; }
+            // NaN passes std::min and every cap below, and a negative hit would heal
+            bool fin = v[3] >= 0;
+            for (int f = 0; f < 5; ++f) fin = fin && std::isfinite((double)v[3 + f]);
+            for (int f = 0; f < 6; ++f) fin = fin && std::isfinite((double)v[13 + f]);
+            if (!fin) { ++g_dcOff; continue; }
             DRaw a{};
             a.atk = (uint32_t)v[2];
             for (int f = 0; f < 5; ++f) a.f[f] = (float)v[3 + f];
@@ -6963,7 +6971,8 @@ namespace
         }
     }
 
-    auto release(Ent& e, const char* why, double now) -> void
+    // keep: the entry lets go of the body, but the body stays as it is in the world and stays ours (natdeadmove)
+    auto release(Ent& e, const char* why, double now, bool keep = false) -> void
     {
         kin_release(e);
         if (e.vMm0 >= 0) vend_seat(e, e.body.get(), false);
@@ -6978,7 +6987,8 @@ namespace
         cov_unmark(e);
         if (a && e.covMm0 >= 0) cover_mode(e, a, false);
         e.covMm0 = -1;
-        if (a && e.how == 4)
+        if (a && keep) {}
+        else if (a && e.how == 4)
         {
             unkillable(e.luid, false);
             shooter_on(a);
@@ -7019,13 +7029,13 @@ namespace
             }
         }
         else if (e.body.raw) K.own.erase(reinterpret_cast<uintptr_t>(e.body.raw));
-        if (a && (e.how == 3 || e.how == 4))
+        if (a && !keep && (e.how == 3 || e.how == 4))
         {
             if (C.natdeadpos && e.st == DEAD && !s2nmc::released_dead_visible(e.how, true)) set_hidden(a, true);
             if (e.st == LIVE && e.corpseRestore.pending) set_hidden(a, false);
         }
         char b[200];
-        snprintf(b, sizeof b, "NOLA natnpc: copia de host uid=%d (_%s) solta: %s (%s)", e.h.uid, e.h.nm.c_str(), why, e.how == 2 ? "XDestroyModel" : (e.how == 3 ? "fica visivel onde esta" : (e.how == 4 ? "fica visivel onde esta, controle devolvido (b169)" : "escondida de volta")));
+        snprintf(b, sizeof b, "NOLA natnpc: copia de host uid=%d (_%s) solta: %s (%s)", e.h.uid, e.h.nm.c_str(), why, keep ? "fica visivel ate a nova aparecer" : e.how == 2 ? "XDestroyModel" : (e.how == 3 ? "fica visivel onde esta" : (e.how == 4 ? "fica visivel onde esta, controle devolvido (b169)" : "escondida de volta")));
         if (e.st == LIVE || e.st == DEAD) logl(b);
         cov_unmark(e);
         e.body.reset(); e.st = NONE; e.shown = false; e.luid = 0;
@@ -7044,9 +7054,21 @@ namespace
         if (how != 2)
         {
             K.own.insert(reinterpret_cast<uintptr_t>(a));
-            Grave g; g.r.set(a); g.luid = 0; g.at = now; g.step = 1;
+            Grave g; g.r.set(a); g.luid = 0; g.at = now; g.step = 2;
             K.graves.push_back(std::move(g));
         }
+        e.takeAt = 0; e.hgtLog = 0; e.failUntil = 0;
+        e.dmv = {};
+    }
+
+    // natdeadmove: a new copy is made at the host body; this one stays on screen until moved_tick sees the new one shown.
+    auto move_remake(Ent& e, int32_t key, UObject* a, double now) -> void
+    {
+        Moved m;
+        m.r.set(a); m.key = key; m.luid = e.luid; m.how = e.how; m.hh = e.hh; m.at = now;
+        release(e, "natdeadmove: the host moved the body", now, true);
+        K.moved.push_back(std::move(m));
+        ++e.deadRm;  // the new copy is placed at the host body: no second re-make by the settle check
         e.takeAt = 0; e.hgtLog = 0; e.failUntil = 0;
         e.dmv = {};
     }
@@ -7083,9 +7105,49 @@ namespace
                 set_hidden(a, true);
                 interaction_off(a);
             }
+            // step 2: a hidden body of this world (not spawned by us) stays ours until it is gone. Given up after 10 s, it was
+            // found again as the NPC's own dead body, and then no copy was ever made: the body stayed invisible for good.
             if (g.step == 1 && now - g.at >= 10)
             { ++K.removed; K.own.erase(reinterpret_cast<uintptr_t>(g.r.raw)); it = K.graves.erase(it); continue; }
             ++it;
+        }
+    }
+
+    auto moved_tick(double now) -> void
+    {
+        for (size_t i = 0; i < K.moved.size();)
+        {
+            Moved& m = K.moved[i];
+            UObject* a = m.r.get();
+            double x = 0, y = 0, z = 0;
+            const bool there = a && !(loc_of(a, x, y, z) && pooled(x, y));
+            auto it = K.E.find(m.key);
+            s2nmc::MovedEnt st = s2nmc::MovedEnt::busy;
+            if (it == K.E.end()) st = s2nmc::MovedEnt::gone;
+            else if (it->second.st == NONE) st = s2nmc::MovedEnt::none;
+            else if (it->second.st == DEAD && it->second.shown && it->second.body.get()) st = s2nmc::MovedEnt::shown;
+            s2nmc::MovedAct act = s2nmc::moved_old(there, st, now - m.at);
+            if (act == s2nmc::MovedAct::wait) { ++i; continue; }
+            if (act == s2nmc::MovedAct::drop) { if (m.r.raw) K.own.erase(reinterpret_cast<uintptr_t>(m.r.raw)); }
+            else if (act == s2nmc::MovedAct::retire)
+            {
+                set_hidden(a, true);
+                interaction_off(a);
+                if (m.how == 2 && m.luid) cc_uid(g_ai2, STR("CustomConsoleManagerAI2"), STR("XDestroyModel"), STR("UID"), m.luid);
+                Grave g; g.r = m.r; g.luid = m.luid; g.at = now; g.step = m.how == 2 ? 0 : 2;
+                K.graves.push_back(std::move(g));
+            }
+            else
+            {
+                Ent& e = it->second;
+                e.body.set(a);
+                e.luid = m.luid; e.how = m.how; e.hh = m.hh;
+                e.st = DEAD; e.takeAt = now; e.killAt = now; e.intAt = now; e.killTry = 1; e.shown = true; e.lostDead = false; e.hgtLog = 1; e.fellLog = true;
+                e.corpseRestore = {};
+                e.dmv = {};
+                logl("NOLA natdeadmove: no new copy of host uid=" + std::to_string(e.h.uid) + " (_" + e.h.nm + ") came in 8 s: the body stays where it was");
+            }
+            K.moved.erase(K.moved.begin() + (std::ptrdiff_t)i);
         }
     }
 
@@ -8928,6 +8990,7 @@ namespace
         if (mode != 1)
         {
             if (!K.E.empty() || !K.twin.empty()) release_all("natnpc=0", now);
+            moved_tick(now);
             graves_tick(now);
             wpn_tick(now);
             return true;
@@ -9072,6 +9135,7 @@ namespace
             }
         }
         sec_add(T_IDX, tp);
+        moved_tick(now);
         graves_tick(now);
         if (now - K.twinAt >= 1) { K.twinAt = now; twin_tick(now); }
         for (auto it = K.E.begin(); it != K.E.end();)
@@ -9208,7 +9272,7 @@ namespace
                             snprintf(mb, sizeof mb, "NOLA natdeadmove: the host moved the body of host uid=%d (_%s) and it lies still again: this copy is %.0f cm from it -> re-made there (%d of %d)",
                                      e.h.uid, e.h.nm.c_str(), dch, e.deadMv, C.natdeadmovemax);
                             logl(mb);
-                            dead_remake(e, a, dch, now);
+                            move_remake(e, it->first, a, now);
                             ++it; continue;
                         }
                     }

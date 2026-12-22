@@ -471,9 +471,9 @@ savbonesforce	i	1
 scensusobj	i	1
 snatdeadpos	i	1
 snatdeadmove	i	1
-snatdeadmovewait	f	1.5
+snatdeadmovewait	f	3
 snatdeadmovemin	f	150
-snatdeadmovemax	i	8
+snatdeadmovemax	i	20
 snatidxlive	i	1
 semmirror	i	1
 semalign	f	3
