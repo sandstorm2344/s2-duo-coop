@@ -2,7 +2,7 @@
 
 [← Back to the overview](README.md)
 
-## NOLA Sandstorm 0.1.2 (unreleased)
+## NOLA Sandstorm 0.1.2 (2026-12-22)
 
 - **A body the host carried could vanish on the joiner's screen:** after the host put a body down, the joiner's old copy was hidden first and a new one made after, so the body was gone for seconds, or for good when no new copy came. The old copy now stays on screen until the new one is shown, and is kept when none comes in 8 s. The body must also lie still for 3 s (was 1.5 s), so standing still while carrying it does not trigger a new copy as easily.
 - **Downed state after a load:** a player who was down when a save was loaded no longer starts the new body in the downed state.
