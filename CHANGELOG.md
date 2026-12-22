@@ -2,7 +2,20 @@
 
 [← Back to the overview](README.md)
 
-## NOLA Sandstorm 0.1.1 (unreleased)
+## NOLA Sandstorm 0.1.2 (unreleased)
+
+- **A body the host carried could vanish on the joiner's screen:** after the host put a body down, the joiner's old copy was hidden first and a new one made after, so the body was gone for seconds, or for good when no new copy came. The old copy now stays on screen until the new one is shown, and is kept when none comes in 8 s. The body must also lie still for 3 s (was 1.5 s), so standing still while carrying it does not trigger a new copy as easily.
+- **Downed state after a load:** a player who was down when a save was loaded no longer starts the new body in the downed state.
+- **Joiner's dialog answers hidden for good:** when a host-only mission dialog refuses to close, its answers are shown again after 8 tries.
+- **Gear after a quickload:** a load the mod asked for that never started no longer hides the player's next quickload from the gear guard.
+- **Save transfer:** a transfer that could not finish (for example the file was in use) starts again instead of hanging or crashing.
+- **Numpad 0** no longer switches the co-op link off in release builds.
+- **Hardening against bad data from the other PC:** invalid damage numbers, absurd item counts, deeply nested save records and huge unpacked save sizes are refused.
+- **Smaller fixes:** bridge files are never deleted before their replacement is in place, `S2_BRIDGE` works without a trailing backslash, a player who left no longer holds locks for 60 s, and new pawns at a reused address are found again.
+- **Installer:** `collect_logs.bat` also masks IP addresses, Steam ids, e-mail addresses, Windows user folders and account ids in the game's crash files. `uninstall.bat` works without the `files` folder, and only undoes changes inside the game folder and the mod's own settings files.
+- **Lag in fights while the host saves:** every host save sends the joiner a fresh copy of the world (about 4.7 MB). In a fight the game data alone was about 130 KB/s, and with a world transfer on top Steam's send rate was not enough: Steam refused sends again (`SendMessageToUser failed: EResult 25`) and everything for the joiner waited behind them. Steam's send rate is now set to 512 KB/s (flags `steamratemin`, `steamratemax`; 0 = Steam's default), and every 10 s a `steamrate:` log line shows the rate Steam uses, what it sends, what waits in its queue and the send errors.
+
+## NOLA Sandstorm 0.1.1 (2026-12-18)
 
 - **A dropped gun duplicated when picked up (NOLA issue [#119](https://github.com/Joaovitor404silva/NOLA-Stalker2-Coop/issues/119)):** a weapon picked up straight into an empty weapon slot did not raise the bag count, so the mod decided someone else had taken it and spawned the drop again. Picking up a drop now counts the gear slots too (flag `idroppickworn`), as dropping already did.
 - **A body the host carried stayed where it died on the joiner's screen:** the joiner placed its copy of a body once, 3 s after death. Once the host puts a body down and it has lain still for 1.5 s more than 1.5 m from where it was, the joiner's copy is now made again there (flags `natdeadmove`, `natdeadmovewait`, `natdeadmovemin`, `natdeadmovemax`). While the body is being carried, the joiner still sees it where it was.

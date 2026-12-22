@@ -18,6 +18,7 @@
 
 extern "C" bool s2m_solo_join_pass(int on, int* asked, int* allowed, unsigned* mask);
 extern "C" bool s2m_ls_before_load();
+extern "C" void s2m_lsh_mod_load_failed();
 extern "C" int s2m_lsh_self_loads();
 extern "C" bool s2m_lsh_holding();
 
@@ -536,7 +537,7 @@ public:
         x0::Ref mp = x0::first_of(L"CustomConsoleManagerMP");
         if (!mp) { err = "CustomConsoleManagerMP ausente"; return false; }
         s2m_ls_before_load();
-        if (!x0::call0(mp, L"XLoadLastSave")) { err = "XLoadLastSave falhou"; return false; }
+        if (!x0::call0(mp, L"XLoadLastSave")) { s2m_lsh_mod_load_failed(); err = "XLoadLastSave falhou"; return false; }
         return true;
     }
     int selfLoads() override { return s2m_lsh_self_loads(); }

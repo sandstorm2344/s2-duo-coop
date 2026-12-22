@@ -1005,6 +1005,15 @@ static void t_deadpos()
         s2nmc::DeadMove o;
         CHECK(dm(o, 0, 0, 0, 0, 0, 0, false) == A::none && !o.has, "deadmove: natdeadmove=0 does nothing");
     }
+    {
+        using E = s2nmc::MovedEnt;
+        using A = s2nmc::MovedAct;
+        CHECK(s2nmc::moved_old(true, E::none, 1) == A::wait && s2nmc::moved_old(true, E::busy, 7) == A::wait, "deadmove: the old body stays on screen while the new copy is made (live 2026-12-18: it vanished)");
+        CHECK(s2nmc::moved_old(true, E::shown, 5) == A::retire, "deadmove: the old body goes once the new copy is shown");
+        CHECK(s2nmc::moved_old(true, E::none, 8) == A::restore, "deadmove: no new copy in 8 s: the old body is kept");
+        CHECK(s2nmc::moved_old(true, E::busy, 29) == A::wait && s2nmc::moved_old(true, E::busy, 30) == A::retire, "deadmove: a copy that is never shown (NPC hidden on the host) ends the wait after 30 s");
+        CHECK(s2nmc::moved_old(true, E::gone, 0) == A::retire && s2nmc::moved_old(false, E::none, 9) == A::drop, "deadmove: host row gone -> old body removed, old body gone -> forgotten");
+    }
 }
 
 static void t_dead_mutant_audio()

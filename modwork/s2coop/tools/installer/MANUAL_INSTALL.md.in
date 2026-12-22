@@ -1,6 +1,6 @@
 # Installing NOLA Sandstorm by hand (without install.bat)
 
-Version: {{VERSION}}. This does exactly what `install.bat` from `NOLA-Sandstorm-Auto.zip` does, with Explorer and Notepad. You only copy folders. All PCs must use the same version of this package. NOLA Sandstorm takes up to five players: the host plus four friends. Every PC gets exactly the same files: who hosts and who joins is picked in the game's main menu (Host co-op / Join co-op), not at install time.
+Version: {{VERSION}}. This does exactly what `install.bat` from `NOLA-Sandstorm-Auto.zip` does, with Explorer and Notepad. You only copy folders. All PCs must use the same version of this package. NOLA Sandstorm is made for two players: the host plus one friend. Every PC gets exactly the same files: who hosts and who joins is picked in the game's main menu (Host co-op / Join co-op), not at install time.
 
 Everything below is for ONE PC. Do it the same way on every PC.
 

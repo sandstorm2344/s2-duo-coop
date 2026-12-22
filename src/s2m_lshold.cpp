@@ -76,7 +76,14 @@ namespace
     bool g_tried = false;
     bool g_pass = false;
     bool g_joined = false;
-    std::atomic<bool> g_modLoad{false};
+    std::atomic<uint64_t> g_modLoad{0};  // GetTickCount64 of the mod's own load request, 0 = none
+    // A mod load that never reaches the gate must not make the player's next quickload pass for the mod's (n7guard skipped it).
+    constexpr uint64_t kModLoadMs = 60000;
+    bool mod_load_pending()
+    {
+        uint64_t at = g_modLoad.load();
+        return at && GetTickCount64() - at < kModLoadMs;
+    }
     std::atomic<int> g_selfN{0};
     // Mirrors g_h.on for s2m_save (wpkg must not touch sx_want.txt / sx_in.pkg while a load is held here).
     std::atomic<bool> g_holding{false};
@@ -370,12 +377,12 @@ namespace
         if (g.rawNum >= 4) rd_seh(raw->data, &g.rawHead, 4);
         if (g.loadDelegate && g.loadBegan)
         {
-            if (lsh::self_load(g, g_modLoad.load()))
+            if (lsh::self_load(g, mod_load_pending()))
             {
                 int n = ++g_selfN;
                 x0::logf("NOLA lshold: this player started a save load (quickload or load menu, #%d) while in the host's session: the co-op character is kept (n7guard)", n);
             }
-            g_modLoad = false;
+            g_modLoad = 0;
         }
         if (lsh::strip_wanted(g, F_ldstrip.i()))
         {
@@ -454,7 +461,8 @@ namespace
 }
 
 // The mod is about to load a save itself (it follows the host): the next load is not the player's own.
-extern "C" void s2m_lsh_mod_load() { g_modLoad = true; }
+extern "C" void s2m_lsh_mod_load() { g_modLoad = GetTickCount64(); }
+extern "C" void s2m_lsh_mod_load_failed() { g_modLoad = 0; }
 
 // Save loads the player started while in the host's session (s2m_save's n7guard restores the character after them).
 extern "C" int s2m_lsh_self_loads() { return g_selfN.load(); }

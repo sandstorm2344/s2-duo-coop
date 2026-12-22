@@ -279,7 +279,10 @@ static void multi_test(World& w, FakeDll& A, FakeDll& B, st::Link& LA, st::Link&
         auto& L = w.lobbies[L2];
         return L.max == 5 && L.data["max"] == "5";
     }, 3);
-    check("multi: maxclients change -> SetLobbyMemberLimit + lobby data max", l5 && la.has("player limit now 5"));
+    // The worker logs the new limit just after it set the lobby: wait for the line too, or the check races it
+    // (failed once on CI, PR #8: the line came right after the FAIL).
+    bool l5log = wait_for([&] { return la.has("player limit now 5"); }, 3);
+    check("multi: maxclients change -> SetLobbyMemberLimit + lobby data max", l5 && l5log);
     LA.host_limit(4, true);
     wait_for([&] {
         std::lock_guard<std::recursive_mutex> g(w.mu);

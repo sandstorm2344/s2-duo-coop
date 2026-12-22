@@ -1024,6 +1024,7 @@ namespace s2m_items
         std::vector<std::string> nodeBits(const std::string& prefix, const std::string& sid, long long n)
         {
             std::vector<std::string> r;
+            n = std::min<long long>(n, 1000000);  // counts come from the other PC: an absurd one must not hang this game or eat its memory
             while (n > 0)
             {
                 long long part = std::min<long long>(n, 1023);

@@ -837,6 +837,19 @@ namespace s2nmc
         return done < maxN ? DeadMoveAct::remake : DeadMoveAct::none;
     }
 
+    // natdeadmove keeps the old copy on screen until its replacement is shown. Before, the old one was hidden first: the body
+    // was gone for the seconds a new copy needs (spawn, kill, 3 s settle), and for good when no copy came (live 2026-12-18).
+    // ent = the state of the host row's entry: its row is gone, it has no body, a body is on the way, the new body is shown.
+    enum class MovedEnt { gone, none, busy, shown };
+    enum class MovedAct { wait, drop, retire, restore };
+    inline MovedAct moved_old(bool oldThere, MovedEnt ent, double age)
+    {
+        if (!oldThere) return MovedAct::drop;
+        if (ent == MovedEnt::gone || ent == MovedEnt::shown) return MovedAct::retire;
+        if (ent == MovedEnt::none && age >= 8) return MovedAct::restore;  // no new copy came: the old body is this NPC's body again
+        return age >= 30 ? MovedAct::retire : MovedAct::wait;
+    }
+
     inline bool released_dead_visible(int how, bool dead) { return !dead; }
 
     struct DeadMutantAudio

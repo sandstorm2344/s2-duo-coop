@@ -182,6 +182,8 @@ namespace s2r
             sc.wait_s = w > 0 ? w : 60;
             sc.ice = (int)x0::fi("steamice", 7);
             sc.route_log_s = x0::fd("steamroute", 10);
+            sc.rate_min = (int)x0::fi("steamratemin", 524288);
+            sc.rate_max = (int)x0::fi("steamratemax", 524288);
             const wchar_t* cl = GetCommandLineW();
             sc.cmdline = cl ? cl : L"";
             bool host = x0_session_mode() == 1;

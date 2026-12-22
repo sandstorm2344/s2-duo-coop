@@ -590,6 +590,15 @@ namespace s2r::steam
                     bool iok = api.SetGlobalInt && api.SetGlobalInt(nu, CFG_P2P_ICE_ENABLE, cfg.ice);
                     say(fmt("steamice: P2P_Transport_ICE_Enable=%d %s", cfg.ice, iok ? "set" : (api.SetGlobalInt ? "REFUSED" : "not exported")));
                 }
+                // Send rate before any session exists: the global value is what new sessions start with.
+                struct RateCfg { int id, v; const char* nm; };
+                const RateCfg rates[] = {{CFG_SEND_RATE_MIN, cfg.rate_min, "SendRateMin"}, {CFG_SEND_RATE_MAX, cfg.rate_max, "SendRateMax"}};
+                for (const RateCfg& rc : rates)
+                {
+                    if (rc.v <= 0) continue;
+                    bool rok = api.SetGlobalInt && api.SetGlobalInt(nu, rc.id, rc.v);
+                    say(fmt("steamrate: %s=%d B/s %s", rc.nm, rc.v, rok ? "set" : (api.SetGlobalInt ? "REFUSED" : "not exported")));
+                }
                 api.InitRelay(nu);
             }
             msgs.store(ms);
@@ -1469,6 +1478,17 @@ namespace s2r::steam
                             via = std::string("relay POP ") + c;
                         }
                         say(fmt("steamroute: peer %llu state %d ping %d ms via %s", (unsigned long long)id, st, ping, via.c_str()));
+                        // What Steam does with our traffic: the rate it allows, what it really sends, and what waits.
+                        float outb = 0;
+                        int rate = 0, pu = 0, prel = 0;
+                        int64_t qus = 0;
+                        std::memcpy(&outb, quick + OFF_RT_OUT_BPS, 4);
+                        std::memcpy(&rate, quick + OFF_RT_SEND_RATE, 4);
+                        std::memcpy(&pu, quick + OFF_RT_PEND_UNREL, 4);
+                        std::memcpy(&prel, quick + OFF_RT_PEND_REL, 4);
+                        std::memcpy(&qus, quick + OFF_RT_QUEUE_US, 8);
+                        say(fmt("steamrate: peer %llu send_rate=%d B/s out=%.0f B/s pending=%d B (+%d reliable) queue=%.0f ms send_err=%llu", (unsigned long long)id, rate,
+                                (double)outb, pu, prel, (double)qus / 1000.0, (unsigned long long)stt.send_err));
                     };
                     if (mul)
                         for (auto& [id, m] : socks) { if (m.close_at == 0) route(m.id, id); }

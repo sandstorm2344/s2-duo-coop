@@ -44,6 +44,11 @@ namespace s2r::steam
     constexpr int SIZE_LOBBY_CREATED = 16;
     constexpr int SIZE_IDENTITY = 136;
     constexpr int CFG_P2P_ICE_ENABLE = 104;  // k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable
+    constexpr int CFG_SEND_RATE_MIN = 10, CFG_SEND_RATE_MAX = 11;  // k_ESteamNetworkingConfig_SendRateMin / SendRateMax (bytes/s)
+    // SteamNetConnectionRealTimeStatus_t (the "quick" status of GetSessionConnectionInfo): state 0, ping 4, quality 8/12,
+    // out packets/s 16, out bytes/s 20 (float), in 24/28, send rate 32, pending unreliable 36, pending reliable 40,
+    // sent unacked reliable 44 (int32), queue time 48 (int64 microseconds).
+    constexpr int OFF_RT_OUT_BPS = 20, OFF_RT_SEND_RATE = 32, OFF_RT_PEND_UNREL = 36, OFF_RT_PEND_REL = 40, OFF_RT_QUEUE_US = 48;
     // SteamNetConnectionInfo_t (pack 8): identity 136, user data 8, listen socket 4, IP addr 18, pad 2, POP remote 4,
     // POP relay 4, state 4 ... The state read back at OFF_INFO_STATE must match the call's return before the POP is trusted.
     constexpr int OFF_INFO_POP_RELAY = 172, OFF_INFO_STATE = 176, SIZE_INFO = 1024;
@@ -187,6 +192,10 @@ namespace s2r::steam
         double linger_s = 2;
         int ice = -2;            // steamice: P2P_Transport_ICE_Enable (-2 = leave Steam's default; 7 = relay+private+public, lets Steam go direct)
         double route_log_s = 10; // steamroute: log each session's route (direct or relayed POP) and ping every N s (0 = off)
+        // steamratemin / steamratemax: Steam's send rate clamp in bytes/s (0 = leave Steam's default). Live 2026-12-18: with
+        // the default, game traffic of ~130 KB/s in a fight plus a background world transfer filled Steam's send buffer
+        // (SendMessageToUser EResult 25) and everything sent to the joiner queued behind it.
+        int rate_min = 0, rate_max = 0;
     };
 
     struct HostOpts

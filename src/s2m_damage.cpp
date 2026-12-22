@@ -340,6 +340,8 @@ namespace s2m::damage
             int kills = 0;
             int cause = 0;
             Ref godPawn;
+            Ref downPawn;  // the pawn that went down (after a load it is dead: compare it, do not test it)
+            bool hasDownPawn = false;
             bool godFail = false;
             bool gmKeep = false;
             bool dying = false;
@@ -2650,6 +2652,16 @@ namespace s2m::damage
                 LF.frozen = false;
                 return;
             }
+            if ((LF.down || LF.dying) && LF.hasDownPawn && !pw.same(LF.downPawn))
+            {
+                x0::log("NOLA LIFE: downed state dropped: this is another body than the one that went down (a load)");
+                rv_finish_req(false);
+                god_drop("outro corpo");
+                life_reset();
+                LF.down = false;
+                LF.frozen = false;
+                LF.hasDownPawn = false;
+            }
             double hp = hp_of(pw, std::nan(""));
             bool alive = alive_of(pw);
             bool held = !LF.god.empty() && pw.same(LF.godPawn) && alive && !std::isnan(hp) && (LF.down || god_always());
@@ -2677,6 +2689,8 @@ namespace s2m::damage
                 if (hp <= F_downhp.d() && peer_in() && F_testgod.i() != 1)
                 {
                     LF.down = true;
+                    LF.downPawn = pw;
+                    LF.hasDownPawn = true;
                     LF.at = now;
                     LF.hasNear = false;
                     LF.downs++;

@@ -149,7 +149,9 @@ namespace x0::in
         {
             if (g_keyed) return;
             g_keyed = true;
-            key(Mod::x0, VK_NUMPAD0, [] { toggle(); });
+#ifndef S2X_RELEASE
+            key(Mod::x0, VK_NUMPAD0, [] { toggle(); });  // dev only: one press by accident cut the co-op link with nothing on screen
+#endif
             int rk = (int)fi("reportkey", VK_F10);
             if (rk > 0) key(Mod::x0, rk, [] { report_key(); }, {VK_CONTROL});
             if (fi("reportpair", 1) == 1)

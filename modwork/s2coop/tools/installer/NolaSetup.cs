@@ -561,7 +561,7 @@ namespace NolaSetup
             Say("");
             Say("Done. Start the game. In the main menu pick Host co-op (then load your world) or Join co-op (the host's world follows).");
             if (net == "steam")
-                Say("Steam friends: the host presses Home in game to invite up to four friends; each friend accepts the invite or uses Join Game in the Steam friends list.");
+                Say("Steam friends: the host presses Home in game to invite a friend; the friend accepts the invite or uses Join Game in the Steam friends list.");
             Say("To remove everything and restore your files: run this installer again and choose Uninstall.");
             return 0;
         }

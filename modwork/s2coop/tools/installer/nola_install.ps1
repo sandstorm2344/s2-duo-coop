@@ -653,7 +653,7 @@ function Install {
     Say ''
     Say "Done. Start the game. In the main menu pick Host co-op (then load your world) or Join co-op (the host's world follows)."
     if ($netMode -eq 'steam') {
-        Say 'Steam friends: the host presses Home in game to invite up to four friends; each friend accepts the invite or uses Join Game in the Steam friends list.'
+        Say 'Steam friends: the host presses Home in game to invite a friend; the friend accepts the invite or uses Join Game in the Steam friends list.'
     }
     Say 'To remove everything and restore your files: run uninstall.bat.'
     return 0
@@ -662,6 +662,16 @@ function Install {
 # ---------------------------------------------------------------------------
 # Uninstall: undo the journal, newest change first
 # ---------------------------------------------------------------------------
+# The journal is a text file any program of this user can edit, and uninstall may
+# run with administrator rights: only undo what an install can have written, which
+# is files inside the game folder and the mod's own settings files.
+function Journal-PathOk([string]$path, [string]$game) {
+    try { $full = [System.IO.Path]::GetFullPath($path) } catch { return $false }
+    $root = [System.IO.Path]::GetFullPath($game).TrimEnd('\') + '\'
+    if ($full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    return @('flags.txt', 'role.txt') -contains [System.IO.Path]::GetFileName($full).ToLowerInvariant()
+}
+
 function Uninstall-From([string]$bdir, [string]$game) {
     $state = Join-Path $bdir 'state.txt'
     if (-not [System.IO.File]::Exists($state)) { return 1 }
@@ -686,6 +696,10 @@ function Uninstall-From([string]$bdir, [string]$game) {
         $r = $rows[$i]
         if ($r[0] -eq 'F') {
             $target = $r[1]
+            if (-not (Journal-PathOk $target $to) -or $r[2] -notmatch '^(-|\d+)$') {
+                Say ('Skipped a backup line that no NOLA Sandstorm install writes: ' + $target)
+                continue
+            }
             if ([System.IO.File]::Exists($target)) {
                 [System.IO.File]::SetAttributes($target, [System.IO.FileAttributes]::Normal)
                 [System.IO.File]::Delete($target)
@@ -776,13 +790,19 @@ function Uninstall {
 # ---------------------------------------------------------------------------
 # Takes the bug reports (Ctrl+F10 in the game) and the last session logs from
 # the mod folder (both are already masked: no IP addresses, Steam ids, user or
-# PC names), plus the text files of the game's newest crash reports with the
-# user and PC names masked. Memory dumps are not taken. Nothing is sent
+# PC names), plus the text files of the game's newest crash reports, masked the
+# same way by Mask-Text. Memory dumps are not taken. Nothing is sent
 # anywhere: you send the zip yourself.
 function Mask-Text([string]$t) {
+    # Whole fields first: the game's crash report names this PC and its accounts in them.
+    $t = $t -ireplace '<(MachineId|LoginId|EpicAccountId|UserName|ComputerName|DeviceId)>[^<]*</', '<$1><masked></'
+    $t = $t -ireplace '([\\/]+Users[\\/]+)[^\\/<>"|:*?\r\n]+', '$1<user>'
     foreach ($v in @($env:USERNAME, $env:COMPUTERNAME)) {
-        if ($v -and $v.Length -ge 3) { $t = $t -ireplace [regex]::Escape($v), '<masked>' }
+        if ($v -and $v.Length -ge 2) { $t = $t -ireplace ('(?<![A-Za-z0-9])' + [regex]::Escape($v) + '(?![A-Za-z0-9])'), '<masked>' }
     }
+    $t = $t -replace '(?<!\d)7656119\d{10}(?!\d)', '<steamid>'
+    $t = $t -replace '(?<![\d.])(?!127\.0\.0\.1(?!\d)|0\.0\.0\.0(?!\d))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]*\d)', '<ip>'
+    $t = $t -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+', '<email>'
     return $t
 }
 
@@ -835,7 +855,6 @@ function Run {
     $script:Game = $script:Game.Trim('"').TrimEnd('\')
     $script:Steam = $Steam.TrimEnd('\')
     if ($Action.ToLowerInvariant() -eq 'collect') { return Collect }
-    Load-Payload
     Say ('=== NOLA Sandstorm setup ' + $NolaVersion + ' ===')
     $verb = $Action.ToLowerInvariant()
     if ($verb -eq 'find') {
@@ -851,7 +870,8 @@ function Run {
         if ($c -eq '2') { $verb = 'uninstall' } else { $verb = 'install' }
     }
     if ($verb -eq 'uninstall') { return Uninstall }
-    if ($verb -eq 'install') { return Install }
+    # Only an install needs the "files" folder: uninstall works from the backup in the game folder.
+    if ($verb -eq 'install') { Load-Payload; return Install }
     Fail ('unknown -Action: ' + $Action + ' (use install, uninstall, collect or find)')
 }
 

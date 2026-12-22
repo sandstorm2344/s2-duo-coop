@@ -547,8 +547,8 @@ int g_clsbind = -1;
                 logf("NOLA natdeadpos: natdeadpos=%d (1 = the host sends the pelvis position of a dead NPC, a client dead copy lying farther than its body length from it is re-made at the host corpse, a local actor flagged Garbage or Unreachable is no local body so a copy lost far away is re-made, and a released dead copy is hidden; 0 = old behaviour)", dp);
             }
             int dmv = fi("natdeadmove", 1) == 1 ? 1 : 0;
-            int dmx = (int)fi("natdeadmovemax", 8);
-            double dmw = fd("natdeadmovewait", 1.5), dmm = fd("natdeadmovemin", 150.0);
+            int dmx = (int)fi("natdeadmovemax", 20);
+            double dmw = fd("natdeadmovewait", 3.0), dmm = fd("natdeadmovemin", 150.0);
             if (dmv != g_dmv || dmx != g_dmx || dmw != g_dmw || dmm != g_dmm)
             {
                 g_dmv = dmv; g_dmx = dmx; g_dmw = dmw; g_dmm = dmm;

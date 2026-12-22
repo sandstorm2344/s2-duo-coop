@@ -811,6 +811,13 @@ namespace s2m_lock
                     if (d.tries == 1 || d.tries == 3 || d.tries == 8)
                         x0::log(sf("NOLA lead: host-only mission dialog close try %d (%s) ok=%s", d.tries, d.tries <= 2 ? "UIDialogClose" : "XClearDialogQueue", ok ? "true" : "false"));
                 }
+                else if (d.tries >= 8 && now - d.cl >= 2.0)
+                {
+                    // It would not close: a dialog with its answers hidden for good is worse than one with answers.
+                    d.mode = "copy";
+                    ld_hide(vw, false, "o dialogo nao fechou");
+                    x0::log("NOLA lead: host-only mission dialog did not close in 8 tries: the answers are shown again");
+                }
                 return;
             }
             if (d.mode.empty())

@@ -2566,7 +2566,9 @@ namespace s2r
             std::fclose((std::FILE*)part_);
             part_ = nullptr;
             std::string b;
-            if (!fs::read(p(L"sx_in.part"), b)) throw SxError("OSError('sx_in.part read')");
+            // Every failure below must leave a state the transfer can go on from: with has_info_ set and no open file the next
+            // chunk wrote to a null FILE*, or nothing was asked again. reset() asks for the info again and resumes from the map.
+            if (!fs::read(p(L"sx_in.part"), b)) { reset(); throw SxError("OSError('sx_in.part read')"); }
             if (z::crc32(b) != crc_)
             {
                 stats.crcbad++;
@@ -2574,11 +2576,16 @@ namespace s2r
                 got_.assign((size_t)n_, 0);
                 asked_.clear();
                 std::FILE* f = nullptr; _wfopen_s(&f, p(L"sx_in.part").c_str(), L"r+b");
-                if (!f) throw SxError("OSError('sx_in.part reopen')");
+                if (!f)
+                {
+                    DeleteFileW(p(L"sx_in.map").c_str());  // it names the bad chunks as good
+                    reset();
+                    throw SxError("OSError('sx_in.part reopen')");
+                }
                 part_ = f;
                 return;
             }
-            if (!fs::replace(p(L"sx_in.part"), p(L"sx_in.pkg"))) throw SxError("PermissionError('sx_in.pkg')");
+            if (!fs::replace(p(L"sx_in.part"), p(L"sx_in.pkg"))) { reset(); throw SxError("PermissionError('sx_in.pkg')"); }  // the last map misses a chunk, so finish() runs again
             DeleteFileW(p(L"sx_in.map").c_str());
             fs::write(p(L"sx_in.prog"), fs::text_mode(fmt("%s %llu/%llu done\n", want_id_.c_str(), (unsigned long long)n_, (unsigned long long)n_)));
             stats.done++;
@@ -2608,7 +2615,7 @@ namespace s2r
             uint32_t i = 0;
             for (int s = 0; s < 8; ++s) wid |= (uint64_t)(uint8_t)data[4 + s] << (8 * s);
             for (int s = 0; s < 4; ++s) i |= (uint32_t)(uint8_t)data[12 + s] << (8 * s);
-            if (std::to_string(wid) != want_id_ || i >= n_ || got_[i]) return;
+            if (std::to_string(wid) != want_id_ || i >= n_ || got_[i] || !part_) return;
             std::FILE* f = (std::FILE*)part_;
             _fseeki64(f, (int64_t)i * (int64_t)ch_, SEEK_SET);
             std::fwrite(data.data() + 16, 1, data.size() - 16, f);

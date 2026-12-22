@@ -68,8 +68,11 @@ def check_case(case):
         write(dll, b"current mod")
         write(mods, b"current settings")
         write(win64 / "untouched.txt", b"other mod")
-        write(base / "files/CHECKSUMS.txt", b"")
+        if case != "nopayload":  # uninstall needs only the backup, not the package's "files" folder
+            write(base / "files/CHECKSUMS.txt", b"")
         shutil.copyfile(INSTALLER / "nola_install.ps1", base / "nola_install.ps1")
+        victim = base / "victim.txt"
+        write(victim, b"not ours")
 
         if case == "stacked":
             journal(win64, "s2coop_backup", [(dll, None), (mods, b"original settings")])
@@ -83,7 +86,11 @@ def check_case(case):
                     meta=[("version", "test"), ("game", str(old))])
         else:
             original = b"manual install" if case == "manual" else None
-            journal(win64, "nola_backup", [(dll, original), (mods, b"original settings")])
+            entries = [(dll, original), (mods, b"original settings")]
+            if case == "tampered":
+                # Lines no install writes: a file outside the game folder, plainly and through "..".
+                entries += [(victim, None), (f"{game}\\..\\victim.txt", b"evil")]
+            journal(win64, "nola_backup", entries)
         if case == "readonly":
             # Backups keep the read-only attribute of the player's own files.
             read_only(win64 / "nola_backup/files/1")
@@ -104,6 +111,8 @@ def check_case(case):
             assert not dll.exists(), f"{case}: rollback restored a NOLA DLL"
         assert mods.read_bytes() == b"original settings", case
         assert (win64 / "untouched.txt").read_bytes() == b"other mod", case
+        assert victim.read_bytes() == b"not ours", f"{case}: uninstall touched a file outside the game folder"
+        assert ("Skipped a backup line" in output) == (case == "tampered"), output
         assert not any((win64 / name).exists() for name in ("nola_backup", "s2coop_backup")), case
         if case == "moved":
             assert not (base / "old").exists(), "uninstall recreated the old game folder"
@@ -181,7 +190,32 @@ def check_install(case):
         print(f"PASS install {case}")
 
 
-for case in ("single", "stacked", "manual", "readonly", "moved"):
+def check_mask():
+    """collect_logs must keep the promise of the docs: no names, IP addresses, Steam ids or e-mails in crash files."""
+    script = (
+        "$e=$null;$t=$null;$a=[Management.Automation.Language.Parser]::ParseFile($env:NOLA_PS1,[ref]$t,[ref]$e);"
+        "$f=$a.Find({param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Mask-Text'},$true);"
+        "Invoke-Expression $f.Extent.Text;Mask-Text $env:NOLA_TEXT"
+    )
+    secrets = ["Bob Smith", "ABC123", "76561198000000002", "192.168.1.20", "joe@mail.example.com", "zorro77"]
+    text = (r"C:\Users\Bob Smith\x C:\\Users\\Bob Smith\\y <MachineId>ABC123</MachineId> 76561198000000002 192.168.1.20:7779 "
+            r"joe@mail.example.com ZORRO77 127.0.0.1 ver 5.5.4 drv 31.0.15.5222")
+    with TemporaryDirectory(prefix="nola-mask-") as tmp:
+        ps1 = Path(tmp) / "nola_install.ps1"
+        shutil.copyfile(INSTALLER / "nola_install.ps1", ps1)
+        env = dict(os.environ, NOLA_PS1=str(ps1), NOLA_TEXT=text, USERNAME="zorro77", COMPUTERNAME="TESTPC-1")
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+                           stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=60, env=env)
+    out = r.stdout + r.stderr
+    for s in secrets:
+        assert s.lower() not in out.lower(), f"{s} is not masked: {out}"
+    for keep in ("127.0.0.1", "5.5.4", "31.0.15.5222"):
+        assert keep in out, f"{keep} should stay readable: {out}"
+    print("PASS collect mask")
+
+
+for case in ("single", "stacked", "manual", "readonly", "moved", "nopayload", "tampered"):
     check_case(case)
+check_mask()
 for case in ("readonly", "stale", "moved"):
     check_install(case)

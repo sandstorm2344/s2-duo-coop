@@ -236,6 +236,7 @@
         ++g_wsArmLines;
         std::string cur;
         ws_hand(a, cur);
+        ci = g_wsCli.find(huid);  // ws_log above can have erased the entry
         UObject* m = mont_cur(ai);
         char b[520];
         snprintf(b, sizeof b, "NOLA wpnarm: copia uid=%d %s | host_eq=%d eq_local=%d mao=%s quer=%s | comp=%p cache=%p gate=%p anim_malha=%p anim_tem_arma=%d oculta=%d visivel=%d dono_estado=%d montagem=%s",
