@@ -4327,7 +4327,7 @@ namespace
     auto client_bullet(const std::string& e, double recv) -> void;
     auto cli_r() -> double { return C.natrhost && K.hostR > 0 ? K.hostR : C.natr; }
     auto host_knows(int32_t uid) -> bool;
-    auto release(Ent& e, const char* why, double now) -> void;
+    auto release(Ent& e, const char* why, double now, bool keep = false) -> void;
     auto park_out(Ent& e, const char* why, double now) -> void;
     auto row_cls(const HRec& h) -> int { return cls_by_sid(h.sid.empty() ? (h.mut() ? std::wstring() : C.natsid) : u2w(h.sid)); }
     auto row_fresh(Ent& e, const char* nm, bool mut, const std::string& sid, double now) -> void
@@ -6972,7 +6972,7 @@ namespace
     }
 
     // keep: the entry lets go of the body, but the body stays as it is in the world and stays ours (natdeadmove)
-    auto release(Ent& e, const char* why, double now, bool keep = false) -> void
+    auto release(Ent& e, const char* why, double now, bool keep) -> void
     {
         kin_release(e);
         if (e.vMm0 >= 0) vend_seat(e, e.body.get(), false);
