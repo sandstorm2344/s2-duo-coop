@@ -39,6 +39,8 @@ env:
 
 jobs:
   build-then-test:
+    # Pull requests from forks get no secrets, so UEPseudo cannot be fetched: only ci.yml runs for them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2022
     timeout-minutes: 180
     steps:
